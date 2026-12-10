@@ -6,7 +6,7 @@ With this tool you can directly download or create download link to any GitHub *
 
 ### Website
 
-[DownGit ↑](https://downgit.github.io)
+[DownGit ↑](https://chuc-jie.github.io/DownGit/) —— 本仓库的在线站点（GitHub Pages）
 
 ### How to Use?
 
@@ -27,18 +27,33 @@ If you want to download file- **`https://github.com/MinhasKamal/DownGit/blob/mas
 本仓库在 Upstream 基础上做了以下改动，目标是让国内网络下的下载更稳：
 
 - **依赖全部本地化**：bootstrap / jQuery / AngularJS / JSZip 已放进 `lib/`，不再依赖 `cdn.rawgit.com`（已停服）、`ajax.googleapis.com`、`cdn.jsdelivr.net`（国内常不可达）。
-- **整仓下载改打 codeload**：`github.com/<o>/<r>/archive/<ref>.zip` → `codeload.github.com/<o>/<r>/zip/<ref>`（无分支信息的链接用 `zip/HEAD` 让 GitHub 自己解析默认分支）。
+- **整仓下载改打 codeload**：`github.com/<o>/<r>/archive/<ref>.zip` → `codeload.github.com/<o>/<r>/zip/<ref>`（无分支信息的链接用 `zip/HEAD` 让 GitHub 自己解析默认分支）。codeload 不允许跨域读取，所以整仓仍是浏览器跳转下载，页面会额外给出加速通道链接。
 - **单文件下载走对冲路由**（`app/shared/net.js`）：直连先发，1.5s 没拿到首字节或直接失败时，立刻用加速通道并发抢同一文件，先到先得、另一路取消；404/403 视为终态不重试；直连连续失败 3 次会进入 20s 跳闸期，期间直接双发。
 - **失败不再静默**：`$q.all` 改为「全部落定」语义，成功的文件照常打包，失败的文件在右下角一次性列出。
-- **加速通道地址**：页面输入框可填，留空 = 只用直连，填写后保存到 localStorage；代码里的默认值在 `app/shared/net.js` 的 `netRouteDefaults.xgetBase`。
+- **加速通道地址**：默认 `https://xget.xi-xu.me`，可在页面「高级设置 → 加速通道」改成自建实例并存进 localStorage；保存空值 = 只用直连。默认值在 `app/shared/net.js` 的 `netRouteDefaults.xgetBase`。
 
-自建 xget（可选，仅需 GitHub 通道）：按 [xixu-me/xget](https://github.com/xixu-me/xget) 的部署文档用 wrangler 部署，把 `ALLOWED_ORIGINS` 设成你放 DownGit 的域名（例如 `https://downgit.github.io`），再把实例地址填到页面输入框。公开实例 `xget.xi-xu.me` 有 Cloudflare 限流，只适合试用。
+自建 xget（可选，仅需 GitHub 通道）：按 [xixu-me/xget](https://github.com/xixu-me/xget) 的部署文档用 wrangler 部署，把 `ALLOWED_ORIGINS` 设成站点域名（`https://chuc-jie.github.io`）；公开实例 `xget.xi-xu.me` 有 Cloudflare 限流，只适合试用。
 
-本地预览：
+### 在线地址与部署
+
+- 站点：<https://chuc-jie.github.io/DownGit/>，GitHub Pages 从 `main` 分支根目录直接发布，没有构建步骤。
+- 分享链接前缀按当前部署地址自动生成（`window.location.origin + pathname`），换域名或挂到 `/<repo>/` 子路径都不用改代码。
+
+### 本地预览
 
 ```bash
-node bench/serve.mjs . 8899     # 然后打开 http://127.0.0.1:8899/#/home
+node bench/serve.mjs . 8899        # 根路径：http://127.0.0.1:8899/#/home
+node bench/serve.mjs .. 8898       # 模拟 Pages 子路径：http://127.0.0.1:8898/DownGit/
 ```
+
+### 文档
+
+| 文档 | 内容 |
+|---|---|
+| [docs/01-xget-能力调研.md](docs/01-xget-能力调研.md) | DownGit 请求模型、xget 能代理什么、本机网络实测 |
+| [docs/02-润滑方案评估.md](docs/02-润滑方案评估.md) | 「直连主力 + xget 兜底」的数据依据、三个机制 |
+| [docs/03-落地规格.md](docs/03-落地规格.md) | 分层架构、单文件状态机、错误分类/超时/跳闸参数 |
+| [docs/04-实现记录.md](docs/04-实现记录.md) | 已落地改动、验证结果、P2 未做项 |
 
 ### License
 <a rel="license" href="https://opensource.org/licenses/MIT"><img alt="MIT License" src="https://cloud.githubusercontent.com/assets/5456665/18950087/fbe0681a-865f-11e6-9552-e59d038d5913.png" width="60em" height=auto/></a><br/><a href="https://github.com/MinhasKamal/DownGit">DownGit</a> is licensed under <a rel="license" href="https://opensource.org/licenses/MIT">MIT License</a>.
