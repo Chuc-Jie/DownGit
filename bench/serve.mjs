@@ -6,7 +6,8 @@ const port = Number(process.argv[3] || 8899)
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.gif': 'image/gif', '.ico': 'image/x-icon' }
 http.createServer(async (req, res) => {
   const url = decodeURIComponent((req.url || '/').split('?')[0])
-  const file = resolve(join(root, url === '/' ? 'index.html' : url))
+  /* 目录路径按 Pages 的习惯回落到 index.html，方便验证 /<repo>/ 子路径部署 */
+  const file = resolve(join(root, url.endsWith('/') ? url + 'index.html' : url))
   if (!file.startsWith(root + sep) && file !== root) { res.writeHead(403).end('forbidden'); return }
   try {
     const buf = await readFile(file)

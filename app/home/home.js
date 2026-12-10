@@ -39,7 +39,10 @@ homeModule.config([
 
                     var templateUrl = "https?://github.com/.+/.+";
                     var downloadUrlInfix = "#/home?url=";
-                    var downloadUrlPrefix = "https://downgit.github.io/"+downloadUrlInfix;
+                    /* 分享链接跟着部署地址走：GitHub Pages 项目站是 /<repo>/ 子路径，
+                       本地预览是 /，写死域名会让分享链接跳到别人的站点。 */
+                    var siteBase = window.location.origin + window.location.pathname;
+                    var downloadUrlPrefix = siteBase + downloadUrlInfix;
 
                     if ($routeParams.url) {
                         $scope.url = $routeParams.url;
