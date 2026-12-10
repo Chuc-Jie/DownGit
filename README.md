@@ -32,6 +32,7 @@ If you want to download file- **`https://github.com/MinhasKamal/DownGit/blob/mas
 - **单文件直出**：只选一个文件时不再打 zip，直接保存原文件（文件名取自原路径，MIME 按扩展名推断）；只有分享链接的 `fileName` 显式以 `.zip` 结尾才沿用旧的打包行为。目录下载仍是 zip。
 - **失败不再静默**：`$q.all` 改为「全部落定」语义，成功的文件照常打包，失败的文件在右下角一次性列出。
 - **加速通道地址**：默认 `https://xget.xi-xu.me`，可在页面「高级设置 → 加速通道」改成自建实例并存进 localStorage；保存空值 = 只用直连。默认值在 `app/shared/net.js` 的 `netRouteDefaults.xgetBase`。
+- **界面重排**：首页改成左侧标题、右侧表单的双栏布局（窄屏退回单列），去掉底部作者与 safebrowsing 署名；MIT 只要求在分发副本里保留版权与许可声明，本仓库的 `LICENSE` 已满足，署名统一放在文末「致谢」。
 
 自建 xget（可选，仅需 GitHub 通道）：按 [xixu-me/xget](https://github.com/xixu-me/xget) 的部署文档用 wrangler 部署，把 `ALLOWED_ORIGINS` 设成站点域名（`https://chuc-jie.github.io`）；公开实例 `xget.xi-xu.me` 有 Cloudflare 限流，只适合试用。
 
@@ -58,3 +59,7 @@ node bench/serve.mjs .. 8898       # 模拟 Pages 子路径：http://127.0.0.1:8
 
 ### License
 <a rel="license" href="https://opensource.org/licenses/MIT"><img alt="MIT License" src="https://cloud.githubusercontent.com/assets/5456665/18950087/fbe0681a-865f-11e6-9552-e59d038d5913.png" width="60em" height=auto/></a><br/><a href="https://github.com/MinhasKamal/DownGit">DownGit</a> is licensed under <a rel="license" href="https://opensource.org/licenses/MIT">MIT License</a>.
+
+### 致谢
+
+本项目的界面与实现来自 [Minhas Kamal](https://github.com/MinhasKamal) 的 [DownGit](https://github.com/MinhasKamal/DownGit)，在其基础上做了本地化与体验改动。原仓库以 MIT 协议发布，版权声明与许可全文见 [LICENSE](LICENSE)。
