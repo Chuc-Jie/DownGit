@@ -77,6 +77,14 @@ body {
     min-height: 100%;
 }
 
+/* 固定滚动条槽位：面板展开让页面变高时，滚动条不会突然出现把整页挤窄 15px。
+   scrollbar-gutter 在 Chrome 的根元素上只有"已有滚动条"时才生效，所以同时
+   用 overflow-y: scroll 常驻一条轨道（macOS / 覆盖式滚动条下不可见）。 */
+html {
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
+}
+
 body {
     margin: 0;
     font-family: var(--font-sans);
@@ -261,18 +269,13 @@ a:hover {
     border-radius: var(--radius-xl);
     background: var(--surface);
     box-shadow: var(--shadow-card);
-    animation: card-in .55s cubic-bezier(.2, .8, .2, 1) both;
+    animation: card-in .3s ease-out both;
 }
 
+/* 只淡入、不做位移：带位移的入场动画在视图重建时会让人觉得"整页跳了一下"。 */
 @keyframes card-in {
-    from {
-        opacity: 0;
-        transform: translateY(12px);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 .field-label {
@@ -438,7 +441,7 @@ a:hover {
     letter-spacing: .01em;
     white-space: nowrap;
     cursor: pointer;
-    transition: transform .15s ease, box-shadow .2s ease, background .15s ease,
+    transition: box-shadow .2s ease, background .15s ease,
                 border-color .15s ease, color .15s ease;
 }
 
@@ -468,12 +471,13 @@ a:hover {
 }
 
 .d-btn-primary:hover {
-    transform: translateY(-1px);
-    box-shadow: var(--shadow-btn), inset 0 1px 0 rgba(255, 255, 255, .18);
+    filter: brightness(1.04);
+    box-shadow: 0 10px 26px -8px rgba(47, 107, 255, .55),
+                inset 0 1px 0 rgba(255, 255, 255, .18);
 }
 
 .d-btn-primary:active {
-    transform: translateY(0);
+    filter: brightness(.97);
 }
 
 .d-btn-secondary {
@@ -586,18 +590,6 @@ a:hover {
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--surface-soft);
-    animation: fade-in .22s ease both;
-}
-
-@keyframes fade-in {
-    from {
-        opacity: 0;
-        transform: translateY(-3px);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
 }
 
 .result-head {
@@ -693,6 +685,56 @@ a:hover {
 }
 
 /* --------------------------------------------------------------------------
+   Panel reveal
+   结果类面板改用高度过渡：卡片慢慢长高，页脚跟着平移，不再是"啪"地多出一块。
+   interpolate-size 让 height:auto 参与过渡（Chromium 129+）；老浏览器退化为直接显示。
+   -------------------------------------------------------------------------- */
+
+:root {
+    interpolate-size: allow-keywords;
+}
+
+.panel {
+    height: 0;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    overflow: hidden;
+    opacity: 0;
+    visibility: hidden;
+    transition: height .3s cubic-bezier(.4, 0, .2, 1),
+                margin .3s cubic-bezier(.4, 0, .2, 1),
+                padding .3s cubic-bezier(.4, 0, .2, 1),
+                border-width .3s cubic-bezier(.4, 0, .2, 1),
+                opacity .22s ease,
+                visibility .3s;
+}
+
+.panel.is-shown {
+    height: auto;
+    opacity: 1;
+    visibility: visible;
+}
+
+.progress-panel.is-shown {
+    margin-top: 20px;
+    padding: 16px;
+    border-width: 1px;
+}
+
+.result-panel.is-shown {
+    margin-top: 16px;
+    padding: 16px;
+    border-width: 1px;
+}
+
+.fallback-note.is-shown {
+    margin-top: 16px;
+    padding: 13px 15px;
+    border-width: 1px;
+}
+
+/* --------------------------------------------------------------------------
    Advanced settings
    -------------------------------------------------------------------------- */
 
@@ -758,7 +800,6 @@ a:hover {
 
 .advanced-body {
     padding: 4px 0 2px;
-    animation: fade-in .18s ease both;
 }
 
 .advanced-row {

@@ -15,7 +15,7 @@ homeModule.config([
     function ($routeProvider) {
         $routeProvider
             .when('/home', {
-                templateUrl: 'app/home/home.html?v=20261210b',
+                templateUrl: 'app/home/home.html?v=20261210c',
                 controller: [
                 '$scope',
                 '$routeParams',
@@ -66,9 +66,10 @@ homeModule.config([
                         toastr.warning("Invalid URL!", {iconClass: 'toast-down'});
                     }
 
-                    $scope.catchEnter = function(keyEvent) {
+                    /* 只有加速通道那个输入框不在表单里，回车直接保存；主输入框靠表单提交。 */
+                    $scope.saveXgetOnEnter = function(keyEvent) {
                         if (keyEvent.which == 13) {
-                            $scope.download();
+                            $scope.saveXgetBase();
                         }
                     };
 
@@ -176,8 +177,33 @@ homeModule.config([
                         }
                     };
 
+                    /* 以前这里改成 #/home?url=…，ngRoute 会重建整个视图：卡片入场动画重播、
+                       输入框失焦、滚动条忽隐忽现，观感就是"整页跳一下"。现在直接起下载，
+                       页面保持原样，只有结果面板平滑展开。分享链接仍由上面的按钮生成。 */
                     $scope.download = function() {
-                        window.location = downloadUrlInfix+$scope.url;
+                        if ($scope.isProcessing.val) {
+                            return;
+                        }
+                        if (!$scope.url) {
+                            return;
+                        }
+                        if (!$scope.url.match(templateUrl)) {
+                            toastr.warning("Invalid URL!", {iconClass: 'toast-down'});
+                            return;
+                        }
+
+                        $scope.downloadedFiles.val = 0;
+                        $scope.totalFiles.val = 0;
+                        $scope.fallbackUrl.val = "";
+
+                        downGitService.downloadZippedFiles({
+                            url: $scope.url
+                        }, {
+                            isProcessing: $scope.isProcessing,
+                            downloadedFiles: $scope.downloadedFiles,
+                            totalFiles: $scope.totalFiles,
+                            fallback: $scope.fallbackUrl
+                        }, toastr);
                     };
 
                 }],
