@@ -177,15 +177,15 @@ a:hover {
     position: relative;
     z-index: 1;
     width: 100%;
-    max-width: 1100px;
+    max-width: 1480px;
     margin: 0 auto;
-    padding: clamp(32px, 7vh, 80px) clamp(18px, 3vw, 36px) clamp(26px, 5vh, 48px);
+    padding: clamp(40px, 9vh, 104px) clamp(20px, 4vw, 48px) clamp(32px, 7vh, 76px);
     display: grid;
     min-height: 100vh;
     box-sizing: border-box;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
-    gap: clamp(28px, 4.5vw, 72px);
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 620px);
+    gap: clamp(40px, 5.5vw, 112px);
+    align-items: center;
     align-content: center;
 }
 
@@ -248,28 +248,47 @@ a:hover {
 }
 
 .hero-title {
-    margin: 22px 0 0;
-    font-size: clamp(24px, 3vw, 34px);
+    margin: 26px 0 0;
+    font-size: clamp(28px, 3.2vw, 46px);
     font-weight: 800;
-    line-height: 1.3;
+    line-height: 1.24;
     letter-spacing: -.035em;
     color: var(--text);
 }
 
 .hero-sub {
-    max-width: 430px;
-    margin: 14px 0 0;
+    max-width: 520px;
+    margin: 16px 0 0;
     color: var(--text-soft);
-    font-size: 15px;
-    line-height: 1.75;
+    font-size: clamp(15px, 1.05vw, 16.5px);
+    line-height: 1.8;
 }
 
 /* --------------------------------------------------------------------------
    Card
    -------------------------------------------------------------------------- */
 
+/* 卡片底部的一行隐私说明：给右栏增加一点分量，和左栏的三条特性平衡。 */
+.card-note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 22px 0 0;
+    padding-top: 16px;
+    border-top: 1px dashed var(--border);
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+.card-note svg {
+    flex: none;
+    width: 14px;
+    height: 14px;
+}
+
 .card {
-    padding: clamp(22px, 3.6vw, 34px);
+    padding: clamp(28px, 2.4vw, 44px);
     border: 1px solid var(--border);
     border-radius: var(--radius-xl);
     background: var(--surface);
@@ -285,9 +304,9 @@ a:hover {
 
 .field-label {
     display: block;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
     color: var(--text-soft);
-    font-size: 13px;
+    font-size: 13.5px;
     font-weight: 600;
     letter-spacing: .01em;
 }
@@ -298,8 +317,8 @@ a:hover {
     display: flex;
     align-items: center;
     gap: 10px;
-    min-height: 54px;
-    padding: 0 8px 0 15px;
+    min-height: 58px;
+    padding: 0 9px 0 17px;
     border: 1.5px solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--surface-soft);
@@ -319,21 +338,21 @@ a:hover {
 }
 
 .input-icon svg {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
 }
 
 .text-input {
     flex: 1 1 auto;
     min-width: 0;
-    height: 50px;
+    height: 54px;
     padding: 0;
     border: 0;
     outline: 0;
     background: transparent;
     color: var(--text);
     font-family: var(--font-mono);
-    font-size: 13.5px;
+    font-size: 14.5px;
     -webkit-appearance: none;
     appearance: none;
 }
@@ -342,18 +361,18 @@ a:hover {
     color: var(--muted);
     opacity: .85;
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: 14.5px;
 }
 
 .input-action {
     display: grid;
     place-items: center;
     flex: none;
-    width: 34px;
-    height: 34px;
+    width: 38px;
+    height: 38px;
     padding: 0;
     border: 0;
-    border-radius: 10px;
+    border-radius: 11px;
     background: transparent;
     color: var(--muted);
     cursor: pointer;
@@ -387,9 +406,9 @@ a:hover {
 }
 
 .input-hint {
-    margin: 10px 2px 0;
+    margin: 12px 2px 0;
     color: var(--muted);
-    font-size: 12.5px;
+    font-size: 13px;
     line-height: 1.65;
 }
 
@@ -427,7 +446,7 @@ a:hover {
 .actions {
     display: flex;
     gap: 12px;
-    margin-top: 22px;
+    margin-top: 24px;
 }
 
 .d-btn {
@@ -435,8 +454,8 @@ a:hover {
     align-items: center;
     justify-content: center;
     gap: 9px;
-    height: 50px;
-    padding: 0 22px;
+    height: 54px;
+    padding: 0 24px;
     border: 1px solid transparent;
     border-radius: var(--radius-lg);
     background: transparent;
@@ -452,8 +471,8 @@ a:hover {
 
 .d-btn svg {
     flex: none;
-    width: 18px;
-    height: 18px;
+    width: 19px;
+    height: 19px;
 }
 
 .d-btn:focus-visible {
@@ -502,25 +521,25 @@ a:hover {
 
 .hero-features {
     display: grid;
-    gap: 11px;
-    margin: 26px 0 0;
+    gap: 13px;
+    margin: 32px 0 0;
     padding: 0;
     list-style: none;
     color: var(--text-soft);
-    font-size: 13.5px;
+    font-size: 14.5px;
 }
 
 .hero-features li {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 10px;
 }
 
 .hero-features svg {
     flex: none;
-    width: 16px;
-    height: 16px;
-    padding: 2.5px;
+    width: 18px;
+    height: 18px;
+    padding: 3px;
     border-radius: 999px;
     background: var(--accent-soft);
     color: var(--accent);
@@ -847,7 +866,7 @@ a:hover {
 }
 
 .hint {
-    margin: 10px 2px 0;
+    margin: 12px 2px 0;
     color: var(--muted);
     font-size: 12.5px;
     line-height: 1.65;
