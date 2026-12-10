@@ -43,9 +43,13 @@ https://chuc-jie.github.io/DownGit/#/home?url=<链接>&fileName=<文件名>&root
 
 ### 界面
 
-窄屏会自动退回单列布局；底部「高级设置」里可以改加速通道地址。
+窄屏会自动退回单列布局；「开始下载」右边的链环图标按钮用来生成分享链接；底部「高级设置」里可以改加速通道地址。
 
 ![填入链接生成分享链接，展开高级设置可修改加速通道](docs/images/screenshot-usage.jpg)
+
+手机上介绍区折到表单上方，两个按钮仍在同一行：下载按钮撑满，分享按钮保持正方形。
+
+![手机窄屏：单列布局，下载与分享按钮同行](docs/images/screenshot-mobile.jpg)
 
 ### 本地改动（相对上游）
 
@@ -58,6 +62,7 @@ https://chuc-jie.github.io/DownGit/#/home?url=<链接>&fileName=<文件名>&root
 - **失败不再静默**：`$q.all` 改成“全部落定”语义，成功项照常打包，失败项集中提示。
 - **加速通道可配置**：默认 `https://xget.xi-xu.me`，可在「高级设置 → 加速通道」换成自建实例并存进 localStorage；**保存空值 = 只用直连**。默认值在 `app/shared/net.js` 的 `netRouteDefaults.xgetBase`。
 - **界面重排**：左侧标题、右侧表单的双栏布局，窄屏退回单列。
+- **分享按钮收成正方形**：「生成分享链接」只留链环图标（`title` / `aria-label` 仍是「生成分享链接」），与「开始下载」同高、宽度等于高度，不再抢下载按钮的视觉；手机上两个按钮排在同一行。
 - **源码入口**：左栏底部有一个「源码在 GitHub」按钮，点击在新标签打开本仓库（<https://github.com/Chuc-Jie/DownGit>）。
 
 ### 加速通道（xget）
