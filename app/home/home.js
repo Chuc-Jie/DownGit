@@ -15,17 +15,18 @@ homeModule.config([
     function ($routeProvider) {
         $routeProvider
             .when('/home', {
-                templateUrl: 'app/home/home.html?v=20261210f',
+                templateUrl: 'app/home/home.html?v=20261210g',
                 controller: [
                 '$scope',
                 '$routeParams',
                 '$location',
                 '$timeout',
+                '$window',
                 'toastr',
                 'downGitService',
                 'netRoute',
 
-                function($scope, $routeParams, $location, $timeout, toastr, downGitService, netRoute) {
+                function($scope, $routeParams, $location, $timeout, $window, toastr, downGitService, netRoute) {
                     $scope.downUrl = "";
                     $scope.url = "";
                     $scope.isProcessing = {val: false};
@@ -36,6 +37,10 @@ homeModule.config([
                     $scope.xgetDefaultBase = netRoute.getDefaultXgetBase();
                     $scope.copyLabel = "复制链接";
                     $scope.exampleUrl = "https://github.com/github/gitignore/tree/main/Global";
+                    $scope.repoUrl = "https://github.com/Chuc-Jie/DownGit";
+                    $scope.openRepo = function () {
+                        $window.open($scope.repoUrl, '_blank', 'noopener');
+                    };
 
                     var templateUrl = "https?://github.com/.+/.+";
                     var downloadUrlInfix = "#/home?url=";
