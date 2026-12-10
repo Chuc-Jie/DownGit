@@ -29,6 +29,7 @@ If you want to download file- **`https://github.com/MinhasKamal/DownGit/blob/mas
 - **依赖全部本地化**：bootstrap / jQuery / AngularJS / JSZip 已放进 `lib/`，不再依赖 `cdn.rawgit.com`（已停服）、`ajax.googleapis.com`、`cdn.jsdelivr.net`（国内常不可达）。
 - **整仓下载改打 codeload**：`github.com/<o>/<r>/archive/<ref>.zip` → `codeload.github.com/<o>/<r>/zip/<ref>`（无分支信息的链接用 `zip/HEAD` 让 GitHub 自己解析默认分支）。codeload 不允许跨域读取，所以整仓仍是浏览器跳转下载，页面会额外给出加速通道链接。
 - **单文件下载走对冲路由**（`app/shared/net.js`）：直连先发，1.5s 没拿到首字节或直接失败时，立刻用加速通道并发抢同一文件，先到先得、另一路取消；404/403 视为终态不重试；直连连续失败 3 次会进入 20s 跳闸期，期间直接双发。
+- **单文件直出**：只选一个文件时不再打 zip，直接保存原文件（文件名取自原路径，MIME 按扩展名推断）；只有分享链接的 `fileName` 显式以 `.zip` 结尾才沿用旧的打包行为。目录下载仍是 zip。
 - **失败不再静默**：`$q.all` 改为「全部落定」语义，成功的文件照常打包，失败的文件在右下角一次性列出。
 - **加速通道地址**：默认 `https://xget.xi-xu.me`，可在页面「高级设置 → 加速通道」改成自建实例并存进 localStorage；保存空值 = 只用直连。默认值在 `app/shared/net.js` 的 `netRouteDefaults.xgetBase`。
 

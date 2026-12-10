@@ -12,7 +12,7 @@
                 <span class="brand-name">DownGit</span>
                 <span class="brand-tag">ZIP</span>
             </a>
-            <h1 class="hero-title">把 GitHub 文件与目录<br class="hero-br">打包成一个 ZIP</h1>
+            <h1 class="hero-title">把 GitHub 文件与目录<br class="hero-br">一键保存到本地</h1>
             <p class="hero-sub">粘贴链接即可下载，无需 clone，无需登录。支持任意公开仓库的单个文件与整个目录。</p>
         </header>
 
@@ -60,7 +60,7 @@
             <section class="progress-panel" ng-show="isProcessing.val" aria-live="polite">
                 <div class="progress-head">
                     <span class="spinner" aria-hidden="true"></span>
-                    <span class="progress-text">正在打包 <strong>{{downloadedFiles.val}}</strong> / {{totalFiles.val}} 个文件</span>
+                    <span class="progress-text">正在下载 <strong>{{downloadedFiles.val}}</strong> / {{totalFiles.val}} 个文件</span>
                     <span class="progress-pct">{{progressPercent()}}%</span>
                 </div>
                 <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"

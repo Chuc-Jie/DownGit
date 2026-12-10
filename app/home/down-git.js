@@ -45,6 +45,8 @@ downGitModule.factory('downGitService', [
             info.codeloadUrl = "https://codeload.github.com/"+info.author+"/"+
                 info.repository+"/zip/"+info.ref;
 
+            info.fileNameParam = parameters.fileName || "";
+
             if(!parameters.fileName || parameters.fileName==""){
                 info.downloadFileName = info.rootName;
             } else{
@@ -165,6 +167,29 @@ downGitModule.factory('downGitService', [
             progress.totalFiles.val = requestedPromises.length;
         }
 
+        var baseNameOf = function (path) {
+            var clean = String(path || "").split("/").pop();
+            try { return decodeURIComponent(clean); } catch (e) { return clean; }
+        }
+
+        var guessMime = function (name) {
+            var ext = (String(name).split(".").pop() || "").toLowerCase();
+            var images = {png:1, jpg:1, jpeg:1, gif:1, webp:1, ico:1, bmp:1, avif:1};
+            var texts = {txt:1, md:1, markdown:1, json:1, js:1, mjs:1, css:1, html:1, htm:1,
+                xml:1, yml:1, yaml:1, toml:1, ini:1, cfg:1, conf:1, sh:1, py:1, rb:1, go:1,
+                rs:1, c:1, h:1, cpp:1, hpp:1, java:1, kt:1, ts:1, tsx:1, jsx:1, vue:1,
+                sql:1, csv:1, tsv:1, log:1, gitignore:1, gitattributes:1, editorconfig:1};
+            if (texts[ext]) return "text/plain;charset=utf-8";
+            if (images[ext]) return "image/" + (ext === "jpg" ? "jpeg" : ext);
+            if (ext === "pdf") return "application/pdf";
+            if (ext === "zip") return "application/zip";
+            if (ext === "gz" || ext === "tgz") return "application/gzip";
+            if (ext === "mp3" || ext === "wav" || ext === "ogg") return "audio/" + ext;
+            if (ext === "mp4" || ext === "webm") return "video/" + ext;
+            return "application/octet-stream";
+        }
+
+        /* 单文件默认直出原文件，不再包一层 zip；只有分享链接显式带了 .zip 的 fileName 时才打包。 */
         var downloadFile = function (url, progress, toastr) {
             progress.isProcessing.val=true;
             progress.downloadedFiles.val = 0;
@@ -178,13 +203,28 @@ downGitModule.factory('downGitService', [
                 }
 
                 progress.downloadedFiles.val = 1;
-                var zip = new JSZip();
-                zip.file(repoInfo.rootName, result.data);
-
                 progress.isProcessing.val=false;
-                zip.generateAsync({type:"blob"}).then(function(content) {
-                    saveAs(content, repoInfo.downloadFileName+".zip");
-                });
+
+                var actualName = baseNameOf(repoInfo.resPath) || baseNameOf(repoInfo.rootName) || "download";
+                var requestedZip = /\.zip$/i.test(repoInfo.fileNameParam || "");
+
+                if (requestedZip) {
+                    var zip = new JSZip();
+                    zip.file(repoInfo.rootName, result.data);
+                    zip.generateAsync({type:"blob"}).then(function(content) {
+                        saveAs(content, repoInfo.downloadFileName.replace(/\.zip$/i, "")+".zip");
+                    });
+                    return;
+                }
+
+                var saveName = repoInfo.fileNameParam || actualName;
+                var dot = saveName.lastIndexOf(".");
+                var actualDot = actualName.lastIndexOf(".");
+                if (dot <= 0 && actualDot > 0) {
+                    saveName += actualName.substring(actualDot);
+                }
+
+                saveAs(new Blob([result.data], {type: guessMime(saveName)}), saveName);
             });
         }
 
