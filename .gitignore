@@ -1,0 +1,8 @@
+# 压测依赖与结果，不入库
+bench/node_modules/
+bench/results-*.json
+
+# 编辑器/系统
+.DS_Store
+Thumbs.db
+*.log

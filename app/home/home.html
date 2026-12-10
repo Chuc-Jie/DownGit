@@ -1,41 +1,124 @@
-<div class="home">
-<div class="text-center">
+<div class="home" ng-cloak>
+    <div class="bg-decor" aria-hidden="true">
+        <div class="bg-grid"></div>
+        <div class="bg-blob bg-blob-a"></div>
+        <div class="bg-blob bg-blob-b"></div>
+    </div>
 
-    <div class="vertical-space"></div>
-    <h1><a href="https://downgit.github.io/#/">DownGit</a></h1>
-    <div class="center-row"></div>
-    <h4>Create GitHub Resource Download Link</h4>
-    
-    
-    <div class="vertical-space"></div>
-    <div class="col-md-6 center-row">
-        <input name="url" type="url" placeholder="GitHub File or Directory Link" class="form-control" ng-model="url" ng-keypress="catchEnter($event)"></input>
+    <div class="page-wrap">
+        <header class="hero">
+            <a class="brand" href="#/home" aria-label="DownGit 首页">
+                <span class="brand-mark"><img src="res/images/downgit.png" alt="" width="32" height="32"></span>
+                <span class="brand-name">DownGit</span>
+                <span class="brand-tag">ZIP</span>
+            </a>
+            <h1 class="hero-title">把 GitHub 文件与目录<br class="hero-br">打包成一个 ZIP</h1>
+            <p class="hero-sub">粘贴链接即可下载，无需 clone，无需登录。支持任意公开仓库的单个文件与整个目录。</p>
+        </header>
+
+        <main class="card">
+            <form class="link-form" ng-submit="download()" novalidate>
+                <label class="field-label" for="repoUrl">GitHub 链接</label>
+                <div class="input-shell">
+                    <span class="input-icon" aria-hidden="true">
+                        <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+                    </span>
+                    <input id="repoUrl" name="url" type="url" class="text-input" ng-model="url"
+                           ng-keypress="catchEnter($event)" autocomplete="off" autocapitalize="off" spellcheck="false"
+                           placeholder="https://github.com/owner/repo/tree/main/path"
+                           aria-label="GitHub 文件或目录链接">
+                    <button type="button" class="input-action" ng-if="url" ng-click="clearUrl()" aria-label="清空链接">
+                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+                    </button>
+                    <span class="input-divider" ng-if="url" aria-hidden="true"></span>
+                    <button type="button" class="input-action input-action-text" ng-click="pasteUrl()">粘贴</button>
+                </div>
+                <p class="input-hint">
+                    支持 <code>tree</code> 目录与 <code>blob</code> 文件链接
+                    <span class="hint-sep" aria-hidden="true">·</span>
+                    <button type="button" class="link-btn" ng-click="useExample()">用示例试一试</button>
+                </p>
+
+                <div class="actions">
+                    <button type="submit" class="d-btn d-btn-primary" ng-disabled="isProcessing.val">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+                        下载 ZIP
+                    </button>
+                    <button type="button" class="d-btn d-btn-secondary" ng-click="createDownLink()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                        生成分享链接
+                    </button>
+                </div>
+            </form>
+
+            <ul class="feature-row">
+                <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 8.5 3.5 3.5 7.5-8"/></svg>文件与目录</li>
+                <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 8.5 3.5 3.5 7.5-8"/></svg>失败自动换线</li>
+                <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 8.5 3.5 3.5 7.5-8"/></svg>浏览器内打包</li>
+            </ul>
+
+            <section class="progress-panel" ng-show="isProcessing.val" aria-live="polite">
+                <div class="progress-head">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span class="progress-text">正在打包 <strong>{{downloadedFiles.val}}</strong> / {{totalFiles.val}} 个文件</span>
+                    <span class="progress-pct">{{progressPercent()}}%</span>
+                </div>
+                <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                     ng-attr-aria-valuenow="{{progressPercent()}}">
+                    <div class="progress-fill" ng-style="{width: progressPercent() + '%'}"></div>
+                </div>
+            </section>
+
+            <section class="result-panel" ng-show="downUrl">
+                <div class="result-head">
+                    <span class="result-label">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                        分享链接
+                    </span>
+                    <button type="button" class="btn-copy" ng-click="copyDownLink()">{{copyLabel}}</button>
+                </div>
+                <textarea class="result-box" rows="2" readonly ng-model="downUrl" onclick="this.select()"
+                          aria-label="生成的分享链接"></textarea>
+            </section>
+
+            <div class="fallback-note" ng-show="fallbackUrl.val">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+                <span>直连下载不通？<a ng-href="{{fallbackUrl.val}}" target="_blank" rel="noopener">改走加速通道下载整仓</a></span>
+            </div>
+
+            <details class="advanced">
+                <summary>
+                    <span class="advanced-title">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        高级设置<span class="advanced-sub">加速通道（xget）</span>
+                    </span>
+                    <span class="chev" aria-hidden="true">
+                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>
+                    </span>
+                </summary>
+                <div class="advanced-body">
+                    <div class="advanced-row">
+                        <div class="input-shell input-shell-sm">
+                            <span class="input-prefix">xget</span>
+                            <input type="url" class="text-input" ng-model="xgetBase"
+                                   ng-keypress="catchEnter($event)"
+                                   placeholder="{{xgetDefaultBase || 'https://xget.example.com'}}"
+                                   aria-label="加速通道地址">
+                        </div>
+                        <button type="button" class="d-btn d-btn-secondary d-btn-sm" ng-click="saveXgetBase()">保存</button>
+                    </div>
+                    <p class="hint">默认走上面的公共通道；改成自己的域名可更稳。文件直连超时或失败时自动改走这里，成功的文件照常打包；保存空值则只用直连。</p>
+                </div>
+            </details>
+        </main>
+
+        <footer class="footer">
+            <p class="footer-links">
+                <a href="https://github.com/MinhasKamal/DownGit" target="_blank" rel="noopener">DownGit 开源项目</a>
+                <span class="dot" aria-hidden="true">·</span>
+                <a href="https://safebrowsing.google.com/safebrowsing/report_error/Captcha?url=https://minhaskamal.github.io/DownGit" target="_blank" rel="noopener">在 Google 标记本页安全</a>
+            </p>
+            <p class="footer-note">由 <a href="https://github.com/MinhasKamal" target="_blank" rel="noopener">Minhas Kamal</a> 创作 · 本站为本地增强版，仅支持公开仓库</p>
+        </footer>
     </div>
-    <div class="btn-group center-row">
-        <button type="button" class="btn btn-default" ng-click="createDownLink()">Create Download Link</button>
-        <button type="button" class="btn btn-default" ng-click="download()">Download</button>
-    </div>
-    
-    
-    <div ng-show="isProcessing.val">
-        <div class="vertical-space"></div>
-        <img class="processing-img" src="res/images/processing.gif" />
-        <p>Downloaded {{downloadedFiles.val}} of {{totalFiles.val}} files</p>
-    </div>
-    
-    
-    <div class="col-md-6 center-row" ng-show="downUrl">
-        <div class="vertical-space"></div>
-        <textarea class="form-control download-link-box" ng-model="downUrl" ></textarea>
-    </div>
-    
-    <div class="vertical-space"></div>
-    <div class="footer">
-        <!-- <a class="donate-button" target="_blank" href="https://www.paypal.com/donate/?business=5KR6BA9MYTM62&no_recurring=0&currency_code=USD">Donate to The Project</a> -->
-        If you find this project helpful, please <a target="_blank" href="https://safebrowsing.google.com/safebrowsing/report_error/Captcha?url=https://minhaskamal.github.io/DownGit">mark this page as safe on Google</a> and help others enjoy the free service. <br /> Some people have downloaded viruses with DownGit and so Google has mistakenly marked it as harmful.
-        <div class="vertical-space"></div>
-        <a target="_blank" href="https://github.com/MinhasKamal/DownGit">DownGit</a> by <a target="_blank" href="https://github.com/MinhasKamal">Minhas Kamal</a>
-    </div>
-    
-</div>
 </div>
