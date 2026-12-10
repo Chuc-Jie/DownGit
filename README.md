@@ -1,52 +1,94 @@
-<h1> <img src="https://github.com/MinhasKamal/DownGit/raw/master/res/images/downgit.png" width="20" height=auto /> DownGit </h1>
+<h1> <img src="res/images/downgit.png" width="22" height="auto" alt="DownGit 图标" /> DownGit </h1>
 
-#### Create GitHub Resource Download Link
+#### 一键生成 GitHub 资源下载链接
 
-With this tool you can directly download or create download link to any GitHub **public directory or file**.
+不用 clone、不用装客户端：粘贴一个 GitHub 链接，就能把仓库里的**单个文件或整个目录**直接下载到本地，或者生成一条可分享的下载地址（只支持公开仓库）。
 
-### Website
+### 在线地址
 
-[DownGit ↑](https://chuc-jie.github.io/DownGit/) —— 本仓库的在线站点（GitHub Pages）
+**<https://chuc-jie.github.io/DownGit/>**
 
-### How to Use?
+本站由 GitHub Pages 直接托管，没有构建步骤，推送 `main` 分支即发布。
 
-<table><tr><td> <img src="https://cloud.githubusercontent.com/assets/5456665/17822364/940bded8-6678-11e6-9603-b84d75bccec1.gif" /> </td></tr></table>
+![DownGit 首页：粘贴 GitHub 链接，一键下载或生成分享链接](docs/images/screenshot-home.jpg)
 
-##### Advanced Usage
+### 使用方法
 
-A typical download URL will look like this- `https://downgit.github.io/#/home?url=<link>&fileName=<name>&rootDirectory=<true or false or name>`
+1. 打开站点，把 GitHub 的 `tree`（目录）或 `blob`（文件）链接粘进输入框，例如
+   `https://github.com/github/gitignore/tree/main/Global`；
+2. 点 **开始下载**：单个文件直接保存原文件（`Archives.gitignore`），目录则打包成 ZIP（`Global.zip`）；
+3. 或者点 **生成分享链接**，得到形如
+   `https://chuc-jie.github.io/DownGit/#/home?url=...` 的地址，复制发给别人即可。
 
-Now, if you want to download this directory- **`https://github.com/MinhasKamal/DownGit/tree/master/res/images`** with this file name- **`DownGit-Images.zip`** and this root directory name- **`ImagesOfDownGit`**, then the URL will be- https://downgit.github.io/#/home?url=https://github.com/MinhasKamal/DownGit/tree/master/res/images&fileName=DownGit-Images&rootDirectory=ImagesOfDownGit
+下载时页面顶部会显示“正在下载 N / M 个文件”。如果有文件没拿到，成功的文件照常打包，失败的文件会在右下角一次性列出（不再静默丢文件）。
 
-In default, value of `fileName` and `rootDirectory` is set to the name of the downloading file or directory. If you do not want to add the directory itself in the zip, then set `rootDirectory=false`. Like: this link- https://downgit.github.io/#/home?url=https://github.com/MinhasKamal/DownGit/tree/master/res/images&rootDirectory=false, will download a file named **`images.zip`**; however the root directory- `"images"`, will not be included in the zip.
+### 分享链接参数
 
-If you want to download file- **`https://github.com/MinhasKamal/DownGit/blob/master/res/images/downgit.png`** with name- **`DownGitIcon.zip`**, then the link will be- https://downgit.github.io/#/home?url=https://github.com/MinhasKamal/DownGit/blob/master/res/images/downgit.png&fileName=DownGitIcon
+```
+https://chuc-jie.github.io/DownGit/#/home?url=<链接>&fileName=<文件名>&rootDirectory=<true|false|目录名>
+```
 
-### 本地改动：加速通道（xget）
+| 参数 | 作用 | 默认值 |
+|---|---|---|
+| `url` | 必填，GitHub 的 `tree` / `blob` 链接 | — |
+| `fileName` | 下载后的文件名。以 `.zip` 结尾时强制打包 | 取原始文件 / 目录名 |
+| `rootDirectory` | ZIP 里是否保留最外层目录；给名字则重命名该目录 | `true` |
 
-本仓库在 Upstream 基础上做了以下改动，目标是让国内网络下的下载更稳：
+示例：
 
-- **依赖全部本地化**：bootstrap / jQuery / AngularJS / JSZip 已放进 `lib/`，不再依赖 `cdn.rawgit.com`（已停服）、`ajax.googleapis.com`、`cdn.jsdelivr.net`（国内常不可达）。
-- **整仓下载改打 codeload**：`github.com/<o>/<r>/archive/<ref>.zip` → `codeload.github.com/<o>/<r>/zip/<ref>`（无分支信息的链接用 `zip/HEAD` 让 GitHub 自己解析默认分支）。codeload 不允许跨域读取，所以整仓仍是浏览器跳转下载，页面会额外给出加速通道链接。
-- **单文件下载走对冲路由**（`app/shared/net.js`）：直连先发，1.5s 没拿到首字节或直接失败时，立刻用加速通道并发抢同一文件，先到先得、另一路取消；404/403 视为终态不重试；直连连续失败 3 次会进入 20s 跳闸期，期间直接双发。
-- **单文件直出**：只选一个文件时不再打 zip，直接保存原文件（文件名取自原路径，MIME 按扩展名推断）；只有分享链接的 `fileName` 显式以 `.zip` 结尾才沿用旧的打包行为。目录下载仍是 zip。
-- **失败不再静默**：`$q.all` 改为「全部落定」语义，成功的文件照常打包，失败的文件在右下角一次性列出。
-- **加速通道地址**：默认 `https://xget.xi-xu.me`，可在页面「高级设置 → 加速通道」改成自建实例并存进 localStorage；保存空值 = 只用直连。默认值在 `app/shared/net.js` 的 `netRouteDefaults.xgetBase`。
-- **界面重排**：首页改成左侧标题、右侧表单的双栏布局（窄屏退回单列），去掉底部作者与 safebrowsing 署名；MIT 只要求在分发副本里保留版权与许可声明，本仓库的 `LICENSE` 已满足，署名统一放在文末「致谢」。
+- 下载目录 `res/images`，命名为 `DownGit-Images`，ZIP 内根目录叫 `ImagesOfDownGit`：
+  `https://chuc-jie.github.io/DownGit/#/home?url=https://github.com/MinhasKamal/DownGit/tree/master/res/images&fileName=DownGit-Images&rootDirectory=ImagesOfDownGit`
+- 同一目录不要外层目录（直接 `images.zip`）：把 `rootDirectory` 设为 `false`。
+- 下载单个文件并强制打包成 `DownGitIcon.zip`：`...&fileName=DownGitIcon.zip`。
 
-自建 xget（可选，仅需 GitHub 通道）：按 [xixu-me/xget](https://github.com/xixu-me/xget) 的部署文档用 wrangler 部署，把 `ALLOWED_ORIGINS` 设成站点域名（`https://chuc-jie.github.io`）；公开实例 `xget.xi-xu.me` 有 Cloudflare 限流，只适合试用。
+### 界面
 
-### 在线地址与部署
+窄屏会自动退回单列布局；底部「高级设置」里可以改加速通道地址。
 
-- 站点：<https://chuc-jie.github.io/DownGit/>，GitHub Pages 从 `main` 分支根目录直接发布，没有构建步骤。
-- 分享链接前缀按当前部署地址自动生成（`window.location.origin + pathname`），换域名或挂到 `/<repo>/` 子路径都不用改代码。
+![展开高级设置后的加速通道设置](docs/images/screenshot-advanced.jpg)
+
+### 本地改动（相对上游）
+
+本仓库基于 [MinhasKamal/DownGit](https://github.com/MinhasKamal/DownGit)（MIT），为国内网络与日常使用做了下面这些改动：
+
+- **依赖全部本地化**：bootstrap / jQuery / AngularJS / JSZip 放进 `lib/`，不再依赖已停服的 `cdn.rawgit.com`、国内常连不上的 `ajax.googleapis.com` 与 `cdn.jsdelivr.net`。
+- **整仓下载改打 codeload**：`github.com/<o>/<r>/archive/<ref>.zip` → `codeload.github.com/<o>/<r>/zip/<ref>`（链接里没写分支时用 `zip/HEAD` 让 GitHub 自己解析默认分支）。codeload 不允许跨域读取，所以整仓仍是浏览器直接跳转下载；如果直连不通，页面会给出一条加速通道链接。
+- **单文件下载走对冲路由**（`app/shared/net.js`）：直连先发；1.5 秒没拿到首字节、或直接失败时，立刻用加速通道并发抢同一个文件，先到先得、另一路取消。404/403 视为终态，不重试也不触发加速。直连连续失败 3 次进入 20 秒跳闸期，期间直接双发。
+- **单文件直出**：只选一个文件时不再套一层 ZIP，直接保存原文件（文件名取自原路径，MIME 按扩展名推断）；只有 `fileName` 显式以 `.zip` 结尾才走打包。
+- **失败不再静默**：`$q.all` 改成“全部落定”语义，成功项照常打包，失败项集中提示。
+- **加速通道可配置**：默认 `https://xget.xi-xu.me`，可在「高级设置 → 加速通道」换成自建实例并存进 localStorage；**保存空值 = 只用直连**。默认值在 `app/shared/net.js` 的 `netRouteDefaults.xgetBase`。
+- **界面重排**：左侧标题、右侧表单的双栏布局，窄屏退回单列。
+
+### 加速通道（xget）
+
+加速通道基于 [xixu-me/xget](https://github.com/xixu-me/xget)：它把 GitHub 的下载入口代理一遍，并带边缘缓存。本站在**直连能用时不会碰它**，只在直连失败或首字节太慢时兜底，所以正常使用不会更慢。
+
+公开实例 `xget.xi-xu.me` 有 Cloudflare 限流（短时间内连续请求会 429），仅适合试用。长期使用建议自建：按 xget 的文档用 wrangler 部署，把 `ALLOWED_ORIGINS` 设成 `https://chuc-jie.github.io`，再把部署好的域名填进页面「高级设置 → 加速通道」。
+
+> 注意：xget 只代理 `github.com` 域，不代理 `api.github.com`。所以「列目录」这一步仍然直连 GitHub API（未认证时每小时 60 次），加速通道只负责文件本体。
 
 ### 本地预览
+
+没有构建步骤，用任意静态服务器即可；仓库自带一个：
 
 ```bash
 node bench/serve.mjs . 8899        # 根路径：http://127.0.0.1:8899/#/home
 node bench/serve.mjs .. 8898       # 模拟 Pages 子路径：http://127.0.0.1:8898/DownGit/
 ```
+
+发布后浏览器可能还在用旧脚本（Pages 的静态资源 `max-age=600`）。改了 `app/` 下的脚本时，同步把 `index.html` 里的 `?v=` 版本号递增，刷新就能拿到新逻辑。
+
+### 目录结构
+
+| 路径 | 内容 |
+|---|---|
+| `index.html` | 单页入口，引入 `lib/` 下的本地依赖 |
+| `app/home/` | 路由、首页表单、下载逻辑（`down-git.js`） |
+| `app/shared/net.js` | 直连/加速通道的对冲路由、超时、跳闸 |
+| `lib/` | 本地化的第三方库 |
+| `res/images/` | 站点图标与提示图 |
+| `docs/` | 调研、方案、规格、实现记录，以及本文的界面截图 |
+| `bench/` | 压测脚本（`bench.mjs`）与本地预览服务器（`serve.mjs`） |
 
 ### 文档
 
@@ -58,8 +100,9 @@ node bench/serve.mjs .. 8898       # 模拟 Pages 子路径：http://127.0.0.1:8
 | [docs/04-实现记录.md](docs/04-实现记录.md) | 已落地改动、验证结果、P2 未做项 |
 
 ### License
-<a rel="license" href="https://opensource.org/licenses/MIT"><img alt="MIT License" src="https://cloud.githubusercontent.com/assets/5456665/18950087/fbe0681a-865f-11e6-9552-e59d038d5913.png" width="60em" height=auto/></a><br/><a href="https://github.com/MinhasKamal/DownGit">DownGit</a> is licensed under <a rel="license" href="https://opensource.org/licenses/MIT">MIT License</a>.
+
+[DownGit](https://github.com/MinhasKamal/DownGit) 以 [MIT License](LICENSE) 发布，本仓库沿用同一协议并保留原版权声明。
 
 ### 致谢
 
-本项目的界面与实现来自 [Minhas Kamal](https://github.com/MinhasKamal) 的 [DownGit](https://github.com/MinhasKamal/DownGit)，在其基础上做了本地化与体验改动。原仓库以 MIT 协议发布，版权声明与许可全文见 [LICENSE](LICENSE)。
+界面与原始实现来自 [Minhas Kamal](https://github.com/MinhasKamal) 的 [DownGit](https://github.com/MinhasKamal/DownGit)；加速通道由 [xixu-me/xget](https://github.com/xixu-me/xget) 提供。版权与许可全文见 [LICENSE](LICENSE)。
