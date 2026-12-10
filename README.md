@@ -45,7 +45,7 @@ https://chuc-jie.github.io/DownGit/#/home?url=<链接>&fileName=<文件名>&root
 
 窄屏会自动退回单列布局；底部「高级设置」里可以改加速通道地址。
 
-![展开高级设置后的加速通道设置](docs/images/screenshot-advanced.jpg)
+![填入链接生成分享链接，展开高级设置可修改加速通道](docs/images/screenshot-usage.jpg)
 
 ### 本地改动（相对上游）
 
