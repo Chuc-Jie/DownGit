@@ -517,6 +517,19 @@ a:hover {
     color: var(--accent);
 }
 
+/* 分享按钮：与主按钮同高，宽度 = 高度（正方形图标按钮），避免抢主按钮视觉 */
+.d-btn-share {
+    flex: 0 0 auto;
+    width: 54px;
+    padding: 0;
+    gap: 0;
+}
+
+.d-btn-share svg {
+    width: 20px;
+    height: 20px;
+}
+
 /* Feature list（左栏） */
 
 .hero-features {
@@ -1018,8 +1031,23 @@ a:hover {
         border-radius: 22px;
     }
 
+    /* 窄屏保持「主按钮 + 正方形分享按钮」同一行：主按钮占满剩余宽度，分享按钮只留图标 */
     .actions {
-        flex-direction: column-reverse;
+        flex-direction: row;
+        gap: 10px;
+    }
+
+    .actions .d-btn {
+        width: auto;
+        height: 50px;
+    }
+
+    .actions .d-btn-primary {
+        flex: 1 1 auto;
+    }
+
+    .actions .d-btn-share {
+        width: 50px;
     }
 
     .d-btn {
