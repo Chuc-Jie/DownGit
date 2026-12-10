@@ -58,7 +58,7 @@ https://chuc-jie.github.io/DownGit/#/home?url=<链接>&fileName=<文件名>&root
 - **失败不再静默**：`$q.all` 改成“全部落定”语义，成功项照常打包，失败项集中提示。
 - **加速通道可配置**：默认 `https://xget.xi-xu.me`，可在「高级设置 → 加速通道」换成自建实例并存进 localStorage；**保存空值 = 只用直连**。默认值在 `app/shared/net.js` 的 `netRouteDefaults.xgetBase`。
 - **界面重排**：左侧标题、右侧表单的双栏布局，窄屏退回单列。
-- **源码入口**：左栏底部有一个「源码在 GitHub」的胶囊按钮，指向本仓库 [Chuc-Jie/DownGit](https://github.com/Chuc-Jie/DownGit)。
+- **源码入口**：左栏底部有一个「源码在 GitHub」按钮，点击在新标签打开本仓库（<https://github.com/Chuc-Jie/DownGit>）。
 
 ### 加速通道（xget）
 
