@@ -14,8 +14,9 @@ downGitModule.factory('downGitService', [
     '$window',
     '$timeout',
     'netRoute',
+    'i18n',
 
-    function ($http, $q, $window, $timeout, netRoute) {
+    function ($http, $q, $window, $timeout, netRoute, i18n) {
         var repoInfo = {};
 
         var parseInfo = function(parameters) {
@@ -71,8 +72,11 @@ downGitModule.factory('downGitService', [
             var shown = failures.slice(0, 4).map(function (f) {
                 return f.path;
             }).join(", ");
-            var more = failures.length > 4 ? " 等" : "";
-            return failures.length + " 个文件下载失败: " + shown + more;
+            return i18n.t('toast.filesFailed', {
+                count: failures.length,
+                list: shown,
+                more: failures.length > 4 ? i18n.t('toast.filesFailedMore') : ""
+            });
         }
 
         var downloadDir = function(progress, toastr){
@@ -91,7 +95,7 @@ downGitModule.factory('downGitService', [
             $http.get(repoInfo.urlPrefix+dirPaths.pop()+repoInfo.urlPostfix, {timeout: 12000}).then(function(response) {
                 if (!angular.isArray(response.data)) {
                     progress.isProcessing.val = false;
-                    toastr.warning("目录列表返回了意外的内容，可能触发了 GitHub API 限流。", {iconClass: 'toast-down'});
+                    toastr.warning(i18n.t('toast.dirUnexpected'), {iconClass: 'toast-down'});
                     return;
                 }
 
@@ -120,9 +124,9 @@ downGitModule.factory('downGitService', [
             }, function(error) {
                 progress.isProcessing.val = false;
                 var status = error && error.status;
-                toastr.error("读取目录失败"+(status ? " (HTTP "+status+")" : "")+
-                    "，可能是 GitHub API 限流或网络问题，请稍后重试。",
-                    {iconClass: 'toast-down'});
+                toastr.error(i18n.t('toast.listFailed', {
+                    status: status ? " (HTTP "+status+")" : ""
+                }), {iconClass: 'toast-down'});
             });
         }
 
@@ -135,7 +139,7 @@ downGitModule.factory('downGitService', [
                 }
 
                 if (!files.length) {
-                    toastr.error("没有文件下载成功，未生成压缩包。", {iconClass: 'toast-down'});
+                    toastr.error(i18n.t('toast.noFiles'), {iconClass: 'toast-down'});
                     return;
                 }
 
@@ -198,7 +202,7 @@ downGitModule.factory('downGitService', [
             netRoute.get(url, {responseType: "arraybuffer"}).then(function (result) {
                 if (!result.ok) {
                     progress.isProcessing.val=false;
-                    toastr.warning("下载失败: "+netRoute.describe(result), {iconClass: 'toast-down'});
+                    toastr.warning(i18n.t('toast.downloadFailed', {reason: netRoute.describe(result)}), {iconClass: 'toast-down'});
                     return;
                 }
 

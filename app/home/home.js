@@ -6,6 +6,7 @@
 
 var homeModule = angular.module('homeModule', [
     'ngRoute',
+    'downGitI18nModule',
     'downGitModule',
 ]);
 
@@ -15,7 +16,7 @@ homeModule.config([
     function ($routeProvider) {
         $routeProvider
             .when('/home', {
-                templateUrl: 'app/home/home.html?v=20261210i',
+                templateUrl: 'app/home/home.html?v=20261211a',
                 controller: [
                 '$scope',
                 '$routeParams',
@@ -25,8 +26,9 @@ homeModule.config([
                 'toastr',
                 'downGitService',
                 'netRoute',
+                'i18n',
 
-                function($scope, $routeParams, $location, $timeout, $window, toastr, downGitService, netRoute) {
+                function($scope, $routeParams, $location, $timeout, $window, toastr, downGitService, netRoute, i18n) {
                     $scope.downUrl = "";
                     $scope.url = "";
                     $scope.isProcessing = {val: false};
@@ -35,7 +37,22 @@ homeModule.config([
                     $scope.fallbackUrl = {val: ""};
                     $scope.xgetBase = netRoute.getXgetBase();
                     $scope.xgetDefaultBase = netRoute.getDefaultXgetBase();
-                    $scope.copyLabel = "复制链接";
+                    $scope.locales = i18n.locales;
+                    $scope.locale = i18n.getLocale();
+                    $scope.t = function (key, params) {
+                        return i18n.t(key, params);
+                    };
+                    $scope.tHtml = function (key, params) {
+                        return i18n.tHtml(key, params);
+                    };
+                    $scope.setLocale = function (locale) {
+                        i18n.setLocale(locale);
+                    };
+                    $scope.copied = false;
+                    $scope.$on('i18n:locale-changed', function (event, locale) {
+                        $scope.locale = locale;
+                        $scope.copied = false;
+                    });
                     $scope.exampleUrl = "https://github.com/github/gitignore/tree/main/Global";
                     $scope.repoUrl = "https://github.com/Chuc-Jie/DownGit";
                     $scope.openRepo = function () {
@@ -68,7 +85,7 @@ homeModule.config([
                         downGitService.downloadZippedFiles(parameter, progress, toastr);
 
                     } else if ($scope.url != "") {
-                        toastr.warning("Invalid URL!", {iconClass: 'toast-down'});
+                        toastr.warning(i18n.t('toast.invalidUrl'), {iconClass: 'toast-down'});
                     }
 
                     /* 只有加速通道那个输入框不在表单里，回车直接保存；主输入框靠表单提交。 */
@@ -102,10 +119,10 @@ homeModule.config([
                                     $scope.url = (text || "").trim();
                                 });
                             }, function() {
-                                toastr.info("浏览器不允许自动读取剪贴板，请用 Ctrl+V 粘贴", {iconClass: 'toast-down'});
+                                toastr.info(i18n.t('toast.clipboardBlocked'), {iconClass: 'toast-down'});
                             });
                         } else {
-                            toastr.info("当前浏览器不支持自动粘贴，请用 Ctrl+V 粘贴", {iconClass: 'toast-down'});
+                            toastr.info(i18n.t('toast.clipboardUnsupported'), {iconClass: 'toast-down'});
                         }
                     };
 
@@ -140,14 +157,14 @@ homeModule.config([
                     $scope.copyDownLink = function() {
                         copyText($scope.downUrl).then(function() {
                             $timeout(function() {
-                                $scope.copyLabel = "已复制";
+                                $scope.copied = true;
                             });
                             $timeout(function() {
-                                $scope.copyLabel = "复制链接";
+                                $scope.copied = false;
                             }, 1800);
                         }, function() {
                             $timeout(function() {
-                                toastr.info("复制失败，请手动选中链接复制", {iconClass: 'toast-down'});
+                                toastr.info(i18n.t('toast.copyFailed'), {iconClass: 'toast-down'});
                             });
                         });
                     };
@@ -162,9 +179,9 @@ homeModule.config([
                     $scope.saveXgetBase = function() {
                         $scope.xgetBase = netRoute.setXgetBase($scope.xgetBase);
                         if ($scope.xgetBase) {
-                            toastr.info("加速通道已保存", {iconClass: 'toast-down'});
+                            toastr.info(i18n.t('toast.xgetSaved'), {iconClass: 'toast-down'});
                         } else {
-                            toastr.info("已清空，只用直连", {iconClass: 'toast-down'});
+                            toastr.info(i18n.t('toast.xgetCleared'), {iconClass: 'toast-down'});
                         }
                     };
 
@@ -178,7 +195,7 @@ homeModule.config([
                         if ($scope.url.match(templateUrl)) {
                             $scope.downUrl = downloadUrlPrefix + $scope.url;
                         } else {
-                            toastr.warning("Invalid URL!", {iconClass: 'toast-down'});
+                            toastr.warning(i18n.t('toast.invalidUrl'), {iconClass: 'toast-down'});
                         }
                     };
 
@@ -193,7 +210,7 @@ homeModule.config([
                             return;
                         }
                         if (!$scope.url.match(templateUrl)) {
-                            toastr.warning("Invalid URL!", {iconClass: 'toast-down'});
+                            toastr.warning(i18n.t('toast.invalidUrl'), {iconClass: 'toast-down'});
                             return;
                         }
 

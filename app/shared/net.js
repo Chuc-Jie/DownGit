@@ -4,7 +4,9 @@
 * the same file is raced through an xget instance.         *
 ***********************************************************/
 
-var downGitNetModule = angular.module('downGitNetModule', []);
+var downGitNetModule = angular.module('downGitNetModule', [
+    'downGitI18nModule',
+]);
 
 downGitNetModule.constant('netRouteDefaults', {
     /* 默认加速通道。换成自己的自建实例域名即可（例如 'https://xget.example.com'）。
@@ -24,8 +26,9 @@ downGitNetModule.factory('netRoute', [
     '$q',
     '$window',
     'netRouteDefaults',
+    'i18n',
 
-    function ($q, $window, DEFAULTS) {
+    function ($q, $window, DEFAULTS, i18n) {
         var state = {
             xgetBase: normalizeBase(DEFAULTS.xgetBase),
             directFails: [],
@@ -313,19 +316,19 @@ downGitNetModule.factory('netRoute', [
                 return 'OK';
             }
             if (result.status === 0) {
-                return result.aborted ? '已取消' : '连接失败';
+                return result.aborted ? i18n.t('net.cancelled') : i18n.t('net.connFailed');
             }
             if (result.status === 408) {
-                return '超时';
+                return i18n.t('net.timeout');
             }
             if (result.status === 404) {
-                return '文件不存在 (404)';
+                return i18n.t('net.notFound');
             }
             if (result.status === 403) {
-                return '被拒绝 (403)';
+                return i18n.t('net.forbidden');
             }
             if (result.status === 429) {
-                return '触发限流 (429)';
+                return i18n.t('net.rateLimited');
             }
             return 'HTTP ' + result.status;
         }

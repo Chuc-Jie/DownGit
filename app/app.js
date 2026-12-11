@@ -36,3 +36,12 @@ downGit.config([
         });
     }
 ]);
+
+downGit.run([
+    'i18n',
+
+    /* 启动即实例化 i18n：标题、description 与 <html lang> 在首屏就跟着语言走 */
+    function(i18n) {
+        i18n.getLocale();
+    }
+]);

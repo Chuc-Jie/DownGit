@@ -33,6 +33,7 @@ https://chuc-jie.github.io/DownGit/#/home?url=<链接>&fileName=<文件名>&root
 | `url` | 必填，GitHub 的 `tree` / `blob` 链接 | — |
 | `fileName` | 下载后的文件名。以 `.zip` 结尾时强制打包 | 取原始文件 / 目录名 |
 | `rootDirectory` | ZIP 里是否保留最外层目录；给名字则重命名该目录 | `true` |
+| `lang` | 界面语言，`zh-CN` 或 `en`；只影响这一次访问 | 浏览器语言 |
 
 示例：
 
@@ -43,7 +44,7 @@ https://chuc-jie.github.io/DownGit/#/home?url=<链接>&fileName=<文件名>&root
 
 ### 界面
 
-窄屏会自动退回单列布局；「开始下载」右边的链环图标按钮用来生成分享链接；底部「高级设置」里可以改加速通道地址。
+右上角的 `中文 | EN` 切换界面语言，选择记在浏览器里，也可以用 `?lang=en` 直接分享英文页面。窄屏会自动退回单列布局；「开始下载」右边的链环图标按钮用来生成分享链接；底部「高级设置」里可以改加速通道地址。
 
 ![填入链接生成分享链接，展开高级设置可修改加速通道](docs/images/screenshot-usage.jpg)
 
@@ -62,6 +63,7 @@ https://chuc-jie.github.io/DownGit/#/home?url=<链接>&fileName=<文件名>&root
 - **失败不再静默**：`$q.all` 改成“全部落定”语义，成功项照常打包，失败项集中提示。
 - **加速通道可配置**：默认 `https://xget.xi-xu.me`，可在「高级设置 → 加速通道」换成自建实例并存进 localStorage；**保存空值 = 只用直连**。默认值在 `app/shared/net.js` 的 `netRouteDefaults.xgetBase`。
 - **界面重排**：左侧标题、右侧表单的双栏布局，窄屏退回单列。
+- **多语言界面**：所有界面文案集中到 `app/shared/i18n.js`（中文 / English），品牌行右侧一键切换；初始语言按 `?lang=` → 本地保存 → 浏览器语言 → 中文 依次决定。
 - **分享按钮收成正方形**：「生成分享链接」只留链环图标（`title` / `aria-label` 仍是「生成分享链接」），与「开始下载」同高、宽度等于高度，不再抢下载按钮的视觉；手机上两个按钮排在同一行。
 - **源码入口**：左栏底部有一个「源码在 GitHub」按钮，点击在新标签打开本仓库（<https://github.com/Chuc-Jie/DownGit>）。
 
@@ -91,6 +93,7 @@ node bench/serve.mjs .. 8898       # 模拟 Pages 子路径：http://127.0.0.1:8
 | `index.html` | 单页入口，引入 `lib/` 下的本地依赖 |
 | `app/home/` | 路由、首页表单、下载逻辑（`down-git.js`） |
 | `app/shared/net.js` | 直连/加速通道的对冲路由、超时、跳闸 |
+| `app/shared/i18n.js` | 中文 / English 文案表与语言切换 |
 | `lib/` | 本地化的第三方库 |
 | `res/images/` | 站点图标与提示图 |
 | `docs/` | 调研、方案、规格、实现记录，以及本文的界面截图 |
