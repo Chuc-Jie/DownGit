@@ -16,7 +16,7 @@
 
 1. 打开站点，把 GitHub 的 `tree`（目录）或 `blob`（文件）链接粘进输入框，例如
    `https://github.com/github/gitignore/tree/main/Global`；
-2. 点 **开始下载**：单个文件直接保存原文件（`Archives.gitignore`），目录则打包成 ZIP（`Global.zip`）；
+2. 目录可点 **下载整个目录** 保存为 ZIP，也可点 **预览并选择**，勾选需要的文件再下载。单文件点 **开始下载** 直接保存原文件；
 3. 或者点 **生成分享链接**，得到形如
    `https://chuc-jie.github.io/DownGit/#/home?url=...` 的地址，复制发给别人即可。
 
@@ -46,11 +46,11 @@ https://chuc-jie.github.io/DownGit/#/home?url=<链接>&fileName=<文件名>&root
 
 右上角切换中文 / English。高级设置可配置加速通道、保存名称、ZIP 根目录，查看或清除最近 5 条本地记录（含交给浏览器的整仓请求，不含查询参数和片段）。整仓下载由浏览器接管，不应用自定义 ZIP 设置。
 
-![填入链接生成分享链接，展开高级设置可修改加速通道](docs/images/screenshot-usage.jpg)
+![YuNet 目录预览：筛选、勾选并选择保存方式](docs/images/screenshot-usage.jpg)
 
-手机上介绍区折到表单上方，两个按钮仍在同一行：下载按钮撑满，分享按钮保持正方形。
+窄屏也保留粘贴按钮。进入目录预览或下载后，介绍区会收起，为清单和任务进度留出空间。
 
-![手机窄屏：单列布局，下载与分享按钮同行](docs/images/screenshot-mobile.jpg)
+![英文深色窄屏：目录链接与下载操作](docs/images/screenshot-mobile.jpg)
 
 ### 本地改动（相对上游）
 
@@ -66,7 +66,7 @@ https://chuc-jie.github.io/DownGit/#/home?url=<链接>&fileName=<文件名>&root
 - **加速通道可配置**：默认 `https://xget.xi-xu.me`，可在「高级设置 → 加速通道」换成自建实例并存进 localStorage；**保存空值 = 只用直连**。默认值在 `app/shared/net.js` 的 `netRouteDefaults.xgetBase`。
 - **界面重排**：左侧标题、右侧表单的双栏布局，窄屏退回单列。
 - **多语言界面**：所有界面文案集中到 `app/shared/i18n.js`（中文 / English），品牌行右侧一键切换；初始语言按 `?lang=` → 本地保存 → 浏览器语言 → 中文 依次决定。
-- **分享按钮收成正方形**：「生成分享链接」只留链环图标（`title` / `aria-label` 仍是「生成分享链接」），与「开始下载」同高、宽度等于高度，不再抢下载按钮的视觉；手机上两个按钮排在同一行。
+- **分享链接**：点击链环图标生成地址，复制前请确认原链接不含敏感查询参数。
 - **源码入口**：左栏底部有一个「源码在 GitHub」按钮，点击在新标签打开本仓库（<https://github.com/Chuc-Jie/DownGit>）。
 
 ### 加速通道（xget）
@@ -118,6 +118,7 @@ node bench/serve.mjs .. 8898       # 模拟 Pages 子路径：http://127.0.0.1:8
 | [docs/09-P3-流式保存.md](docs/09-P3-流式保存.md) | 浏览器兼容性、增量校验和磁盘验收 |
 | [docs/10-发布前审查.md](docs/10-发布前审查.md) | 候选版本更新日志、回归证据、人工验收与回退方案 |
 | [docs/11-目录选择与保存引导.md](docs/11-目录选择与保存引导.md) | 跨页选择、模式推荐与窄屏验证 |
+| [docs/12-最终发布审查.md](docs/12-最终发布审查.md) | 发布验证、已知限制和回退步骤 |
 
 ### License
 
