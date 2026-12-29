@@ -12,7 +12,7 @@ if (!isMainThread) {
     let terminated = 0;
     global.Worker = class {
         constructor(url) {
-            assert.equal(url, 'app/core/archive.js?v=20261229d');
+            assert.equal(url, 'app/core/archive.js?v=20261229e');
             this.worker = new Worker(__filename);
             this.worker.on('message', data => this.onmessage({data}));
             this.worker.on('error', error => this.onerror(error));
