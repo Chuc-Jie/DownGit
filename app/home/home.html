@@ -85,6 +85,8 @@
                 </div>
                 <div ng-if="job.phase === 'preview'">
                     <div class="job-actions">
+                        <span ng-if="job.cached">{{ t('engine.cached') }}</span>
+                        <button type="button" class="link-btn" ng-click="job.refresh()">{{ t('engine.refresh') }}</button>
                         <button type="button" class="link-btn" ng-click="selectAll(true)">{{ t('job.all') }}</button>
                         <button type="button" class="link-btn" ng-click="selectAll(false)">{{ t('job.none') }}</button>
                         <span>{{selectedCount}} / {{job.items.length}} · {{selectionUnknown ? t('lfs.unknown') : formatSize(selectedBytes)}}</span>
@@ -102,7 +104,9 @@
                     </div>
                     <p class="job-warning" ng-if="selectedBytes >= 104857600">{{ t('job.large') }}</p>
                 </div>
-                <p class="job-warning" ng-if="job.error" role="alert">{{job.error}}</p>
+                <p class="job-warning" ng-if="job.error" role="alert">{{job.error}}
+                    <span ng-if="job.retryAt">{{ t('engine.retryAt') }} {{job.retryAt | date:'yyyy-MM-dd HH:mm:ss'}}</span>
+                </p>
                 <div ng-if="job.failures.length && (job.phase === 'failed' || job.phase === 'done')">
                     <p class="job-warning">{{ t('job.failures') }}: {{job.failures.length}}</p>
                     <ul class="job-list">

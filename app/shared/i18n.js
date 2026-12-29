@@ -17,6 +17,11 @@ downGitI18nModule.constant('i18nSettings', {
         'zh-CN': {
             'engine.list': '无法读取文件清单，请检查路径和网络。',
             'engine.limit': 'GitHub API 请求已达限额，请稍后重试。',
+            'engine.forbidden': 'GitHub 拒绝访问，请确认仓库和目录已公开。',
+            'engine.missing': '未找到目录，请检查分支和路径。',
+            'engine.retryAt': '建议重试时间（本地）：',
+            'engine.cached': '已复用最近 30 秒内的清单',
+            'engine.refresh': '刷新清单',
             'engine.empty': '没有可下载的文件。',
             'engine.pack': '打包或保存失败，请重试。',
             'engine.incomplete': '目录清单不完整，请改选较小的子目录。',
@@ -123,6 +128,11 @@ downGitI18nModule.constant('i18nSettings', {
         'en': {
             'engine.list': 'Cannot read the file list. Check the path and connection.',
             'engine.limit': 'GitHub API rate limit reached. Try again later.',
+            'engine.forbidden': 'GitHub denied access. Check whether the repository and folder are public.',
+            'engine.missing': 'Folder not found. Check the branch and path.',
+            'engine.retryAt': 'Suggested retry time (local):',
+            'engine.cached': 'Reused a listing from the last 30 seconds',
+            'engine.refresh': 'Refresh list',
             'engine.empty': 'No files available to download.',
             'engine.pack': 'Could not package or save files. Please retry.',
             'engine.incomplete': 'Incomplete listing. Try a smaller folder.',

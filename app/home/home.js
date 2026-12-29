@@ -16,7 +16,7 @@ homeModule.config([
     function ($routeProvider) {
         $routeProvider
             .when('/home', {
-                templateUrl: 'app/home/home.html?v=20261229b',
+                templateUrl: 'app/home/home.html?v=20261229c',
                 controller: [
                 '$scope',
                 '$routeParams',

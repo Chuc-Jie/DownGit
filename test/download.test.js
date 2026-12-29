@@ -187,3 +187,56 @@ test('direct directory download corrects pointer totals without preview', async 
     assert.equal(job.totalBytes, object.length);
     assert.equal(job.bytes, object.length);
 });
+
+test('preview cache isolates selections, bypasses on refresh and direct download', async () => {
+    const s = setup(2), get = s.api.get;
+    let calls = 0;
+    s.api.get = () => { calls++; return get(); };
+    const first = s.begin({preview:true});
+    await until(first, 'preview'); first.items[0].selected = false; first.cancel();
+    const next = s.begin({preview:true, url:url + '/?plain=1'});
+    await until(next, 'preview'); assert.equal(calls, 1);
+    assert.equal(next.items[0].selected, true); assert.equal(next.cached, true);
+    next.refresh(); await until(next, 'preview'); assert.equal(calls, 2);
+    assert.equal(next.cached, false); next.cancel(); await until(s.begin(), 'done');
+    assert.equal(calls, 3);
+});
+test('403 without rate evidence is not quota exhaustion; 404 is not a network error', async () => {
+    const s = setup(1);
+    for (const [status,key] of [[403,'forbidden'],[404,'missing'],[500,'list']]) {
+        s.api.get = async () => { throw {status}; };
+        const job = s.begin(); await until(job, 'failed');
+        assert.equal(job.error, 'engine.' + key);
+    }
+});
+test('secondary rate limit honors retry-after, skips API calls but not raw', async t => {
+    const s = setup(1), get = s.api.get;
+    let now = Date.now(), calls = 0;
+    t.mock.method(Date, 'now', () => now);
+    s.api.get = async () => {
+        if (++calls > 1) return get();
+        throw {status:403, headers: k => ({'retry-after':'20', 'x-ratelimit-reset':String(Math.floor(now/1000)+600)})[k]};
+    };
+    const job = s.begin(); await until(job, 'failed');
+    assert.equal(job.retryAt, now + 20000);
+    job.retry(); await until(job, 'failed'); assert.equal(calls, 1);
+    await until(s.begin({url:'https://github.com/a/b/blob/main/README.md'}), 'done');
+    now += 20001;
+    job.retry(); await until(job, 'done'); assert.equal(calls, 2);
+});
+test('preview expiry, selection on refresh and primary limit reset', async t => {
+    let now = 1800000000000, calls = 0;
+    t.mock.method(Date, 'now', () => now);
+    const s = setup(2), get = s.api.get;
+    s.api.get = async () => { calls++; return get(); };
+    const first = s.begin({preview:true});
+    await until(first, 'preview'); first.items[1].selected = false; first.refresh();
+    await until(first, 'preview'); assert.equal(first.items[1].selected, false);
+    now += 30001;
+    await until(s.begin({preview:true}), 'preview'); assert.equal(calls, 3);
+    s.api.get = async () => { throw {status:403, headers:k => ({'x-ratelimit-remaining':'0','x-ratelimit-reset':'1800000120'})[k]}; };
+    const other = s.begin({url:url+'2'}); await until(other,'failed');
+    assert.equal(other.retryAt,1800000120000);
+    const cached = s.begin({preview:true}); await until(cached,'preview');
+    assert.equal(cached.cached,true);
+});

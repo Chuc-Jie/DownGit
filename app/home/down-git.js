@@ -37,13 +37,31 @@ downGitModule.factory('downGitService', [
             return /^\.{1,2}$/.test(name) ? '' : name;
         }
 
+        // Only this page shares quota hints and small, successful preview manifests.
+        const previews = new Map();
+        let blockedUntil = 0;
+
+        function limited(error) {
+            if (error.status !== 403 && error.status !== 429) return false;
+            const header = name => typeof error.headers === 'function' ? error.headers(name) : null;
+            const retry = header('retry-after');
+            const exhausted = header('x-ratelimit-remaining') === '0';
+            const message = error.data && error.data.message;
+            if (error.status === 403 && !exhausted && !retry && !/rate limit/i.test(message)) return false;
+            const deadline = retry ? (/^\d+$/.test(retry) ? Date.now() + Number(retry) * 1000 : Date.parse(retry)) : 0;
+            const reset = exhausted ? Number(header('x-ratelimit-reset')) * 1000 : 0;
+            const until = deadline || reset;
+            if (Number.isFinite(until) && until > Date.now()) blockedUntil = Math.max(blockedUntil, until);
+            return true;
+        }
+
         function downloadZippedFiles(parameters, progress) {
             const params = Object.assign({}, parameters);
             const controller = new AbortController();
             const signal = controller.signal;
             const job = {
                 items: [], failures: [], bytes: 0, totalBytes: 0, percent: 0, error: '',
-                cancel, start, retry, savePartial: () => {
+                cancel, start, retry, refresh, savePartial: () => {
                     if (job.phase === 'failed' && files.size) save();
                 }
             };
@@ -51,6 +69,7 @@ downGitModule.factory('downGitService', [
             const files = new Map();
             const loaded = new Map();
             let info, chosen;
+            let excluded = new Set();
             const busy = progress.isProcessing;
             if (busy.val && progress.job) return progress.job;
             if (progress.job) progress.job.cancel();
@@ -80,6 +99,7 @@ downGitModule.factory('downGitService', [
 
             async function get(url) {
                 if (signal.aborted) throw new Error('cancelled');
+                if (blockedUntil > Date.now()) throw {limited: true};
                 const timeout = $q.defer();
                 const abort = () => timeout.resolve();
                 signal.addEventListener('abort', abort);
@@ -87,13 +107,23 @@ downGitModule.factory('downGitService', [
                 try {
                     const result = await $http.get(url, {timeout: timeout.promise});
                     return result.data;
+                } catch (error) {
+                    if (!signal.aborted && limited(error)) throw {limited: true};
+                    throw error;
                 } finally {
                     signal.removeEventListener('abort', abort);
                     clearTimeout(timer);
                 }
             }
 
-            async function list() {
+            function refresh() {
+                if (job.phase !== 'preview') return;
+                excluded = new Set(job.items.filter(item => !item.selected).map(item => item.path));
+                list(true);
+            }
+
+            async function list(fresh = false) {
+                job.retryAt = 0;
                 phase('listing');
                 try {
                     info = $window.DownGitUrl.parse(params.url);
@@ -103,21 +133,37 @@ downGitModule.factory('downGitService', [
                         phase('redirect');
                         return;
                     }
-                    const items = await $window.DownGitUrl.list(info, get);
-                    if (signal.aborted) return;
-                    if (!items.length) return phase('failed', i18n.t('engine.empty'));
-                    job.items = items.map(item => Object.assign({selected: true}, item));
-                    if (params.preview) {
-                        await pool(job.items.filter(item => lfs.candidate(item.size)), inspectPointer);
+                    const key = JSON.stringify([info.api, info.ref, info.path]);
+                    const cacheable = params.preview && info.kind === 'tree';
+                    const entry = cacheable && !fresh && previews.get(key);
+                    job.cached = !!entry && entry.expires > Date.now();
+                    if (job.cached) {
+                        job.items = entry.items.map(item => ({...item, selected: true}));
+                    } else {
+                        if (info.kind === 'tree') previews.delete(key);
+                        const items = await $window.DownGitUrl.list(info, get);
                         if (signal.aborted) return;
+                        if (!items.length) return phase('failed', i18n.t('engine.empty'));
+                        job.items = items.map(item => ({...item, selected: !excluded.has(item.path)}));
+                        if (cacheable) {
+                            await pool(job.items.filter(item => lfs.candidate(item.size)), inspectPointer);
+                            if (signal.aborted) return;
+                            if (items.length <= 2000 && !job.items.some(item => item.unknown)) {
+                                const snapshot = job.items.map(({path, url, size, pointer}) => ({path, url, size, pointer}));
+                                previews.set(key, {items: snapshot, expires: Date.now() + 30000});
+                                if (previews.size > 8) previews.delete(previews.keys().next().value);
+                            }
+                        }
                     }
+                    excluded.clear();
                     job.totalBytes = size(job.items);
                     phase('preview');
                     if (!params.preview) start();
                 } catch (error) {
                     if (signal.aborted) return;
-                    const key = [403, 429].includes(error.status) ? 'limit' :
-                        error.code === 'incomplete' ? 'incomplete' : 'list';
+                    const key = error.limited ? 'limit' : error.status === 403 ? 'forbidden' :
+                        error.status === 404 ? 'missing' : error.code === 'incomplete' ? 'incomplete' : 'list';
+                    job.retryAt = error.limited && blockedUntil > Date.now() ? blockedUntil : 0;
                     phase('failed', i18n.t('engine.' + key));
                 }
             }
@@ -137,7 +183,7 @@ downGitModule.factory('downGitService', [
 
             function retry() {
                 if (job.phase !== 'failed') return;
-                if (!chosen) return list();
+                if (!chosen) return list(true);
                 const missing = chosen.filter(item => !files.has(item));
                 if (missing.length) download(missing);
                 else save();
