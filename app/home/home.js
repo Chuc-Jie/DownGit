@@ -16,7 +16,7 @@ homeModule.config([
     function ($routeProvider) {
         $routeProvider
             .when('/home', {
-                templateUrl: 'app/home/home.html?v=20261229g',
+                templateUrl: 'app/home/home.html?v=20261229j',
                 controller: [
                 '$scope',
                 '$routeParams',
@@ -149,6 +149,7 @@ homeModule.config([
                             return (!page.type || page.type === extension(item)) &&
                                 (!query || item.path.toLowerCase().includes(query));
                         });
+                        $scope.pageCount = Math.ceil($scope.matches.length / page.size);
                         if (page.sort === 'size') $scope.matches.sort(function(a, b) {
                             return Number(!!a.unknown) - Number(!!b.unknown) || (b.size || 0) - (a.size || 0);
                         });

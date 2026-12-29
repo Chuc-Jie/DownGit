@@ -118,6 +118,7 @@ test('preview filters across pages without changing selection or archive order',
     scope.filterPreview();
     assert.equal(scope.page.offset, 0);
     assert.equal(scope.matches.length, 60);
+    assert.equal(scope.pageCount, 2);
     assert.equal(scope.matches[0], items[59]);
     assert.equal(items[0].size, 0);
     scope.selectAll(false);
@@ -132,6 +133,7 @@ test('preview filters across pages without changing selection or archive order',
     assert.equal(scope.selectedCount, 61);
     scope.resetPreview();
     assert.equal(scope.matches.length, 62);
+    assert.equal(scope.pageCount, 2);
     assert.equal(scope.selectedCount, 61);
     events['job.phase']('cancelled');
     assert.equal(scope.matches, null);

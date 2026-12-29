@@ -5,7 +5,7 @@
         <div class="bg-blob bg-blob-b"></div>
     </div>
 
-    <div class="page-wrap">
+    <div class="page-wrap" ng-class="{'is-working': locked(), 'needs-attention': job.phase === 'failed'}">
         <header class="hero">
             <div class="brand-row">
                 <a class="brand" href="#/home" ng-attr-aria-label="{{ t('brand.home') }}">
@@ -19,7 +19,7 @@
                             ng-attr-aria-pressed="{{ locale === l.id ? 'true' : 'false' }}">{{ l.label }}</button>
                 </div>
             </div>
-            <h1 class="hero-title">{{ t('hero.title1') }}<br class="hero-br">{{ t('hero.title2') }}</h1>
+            <h1 class="hero-title">{{ t('hero.title1') }}<br class="hero-br"><span>{{ t('hero.title2') }}</span></h1>
             <p class="hero-sub">{{ t('hero.sub') }}</p>
             <ul class="hero-features">
                 <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 8.5 3.5 3.5 7.5-8"/></svg>{{ t('hero.feature.files') }}</li>
@@ -54,8 +54,6 @@
                     <span ng-bind-html="tHtml('form.hint')"></span>
                     <span class="hint-sep" aria-hidden="true">·</span>
                     <button type="button" class="link-btn" ng-disabled="locked()" ng-click="useExample()">{{ t('form.example') }}</button>
-                    <button type="button" class="link-btn preview-btn" ng-if="canPreview" ng-disabled="locked()" ng-click="download(true)">{{ t('job.preview') }}</button>
-                    <button type="button" class="link-btn" ng-if="canStreamFile" ng-disabled="locked()" ng-click="download(false, true)">{{ t('job.streamFile') }}</button>
                 </p>
 
                 <p class="hint" ng-if="canPreview && !locked()">{{t('ux.folder')}}</p>
@@ -63,8 +61,10 @@
                 <div class="actions">
                     <button type="submit" class="d-btn d-btn-primary" ng-disabled="locked()">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-                        {{ t('form.submit') }}
+                        {{ canPreview ? t('form.whole') : t('form.submit') }}
                     </button>
+                    <button type="button" class="d-btn d-btn-secondary mode-btn" ng-if="canPreview" ng-disabled="locked()" ng-click="download(true)">{{ t('job.preview') }}</button>
+                    <button type="button" class="d-btn d-btn-secondary mode-btn" ng-if="canStreamFile" ng-disabled="locked()" ng-click="download(false, true)">{{ t('job.streamFile') }}</button>
                     <button type="button" class="d-btn d-btn-secondary d-btn-share" ng-click="createDownLink()"
                             ng-attr-title="{{ t('form.share') }}" ng-attr-aria-label="{{ t('form.share') }}">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
@@ -72,7 +72,7 @@
                 </div>
             </form>
 
-            <section class="progress-panel job" ng-if="job">
+            <section class="progress-panel job" ng-class="{'has-error': job.phase === 'failed', 'is-done': job.phase === 'done'}" ng-if="job">
                 <div class="progress-head" role="status">
                     <span class="spinner" ng-if="isProcessing.val" aria-hidden="true"></span>
                     <strong>{{ t('phase.' + job.phase) }}</strong>
@@ -114,22 +114,23 @@
                         <button type="button" class="link-btn" ng-disabled="!matches.length" ng-click="onlyMatches()">{{t('ux.only')}}</button>
                     </div>
                     <p ng-if="!matches.length">{{t('ux.empty')}}</p>
-                    <div class="job-actions">
+                    <div class="job-actions selection-bar">
                         <span ng-if="job.cached">{{ t('engine.cached') }}</span>
                         <button type="button" class="link-btn" ng-click="job.refresh()">{{ t('engine.refresh') }}</button>
                         <button type="button" class="link-btn" ng-click="selectAll(true)">{{ page.query || page.type ? t('ux.all') : t('job.all') }}</button>
                         <button type="button" class="link-btn" ng-click="selectAll(false)">{{ page.query || page.type ? t('ux.none') : t('job.none') }}</button>
-                        <strong aria-live="polite">{{page.query || page.type ? t('ux.selected') : ''}} {{selectedCount}} / {{job.items.length}} · {{selectionUnknown ? t('lfs.unknown') : formatSize(selectedBytes)}}</strong>
+                        <strong class="selection-count" aria-live="polite">{{page.query || page.type ? t('ux.selected') : t('ux.chosen')}} {{selectedCount}} / {{job.items.length}} · {{selectionUnknown ? t('lfs.unknown') : formatSize(selectedBytes)}}</strong>
                     </div>
-                    <div class="job-list">
+                    <div class="job-list file-list">
                         <label ng-repeat="item in matches | limitTo:page.size:page.offset track by item.path">
                             <input type="checkbox" ng-model="item.selected" ng-change="updateSelection()">
-                            <span>{{item.path}}</span><small>{{item.pointer ? 'LFS · ' : ''}}{{item.unknown ? t('lfs.unknown') : formatSize(item.size)}}</small>
+                            <bdi>{{item.path}}</bdi>
+                            <small><span class="lfs-tag" ng-if="item.pointer">LFS</span>{{item.unknown ? t('lfs.unknown') : formatSize(item.size)}}</small>
                         </label>
                     </div>
-                    <div class="job-actions" ng-if="matches.length > page.size">
+                    <div class="job-actions pagination-row" ng-if="matches.length > page.size">
                         <button type="button" class="link-btn" ng-click="page.offset = page.offset - page.size" ng-disabled="!page.offset">{{ t('job.prev') }}</button>
-                        <span>{{page.offset / page.size + 1}}</span>
+                        <span>{{page.offset / page.size + 1}} / {{pageCount}}</span>
                         <button type="button" class="link-btn" ng-click="page.offset = page.offset + page.size" ng-disabled="page.offset + page.size >= matches.length">{{ t('job.next') }}</button>
                     </div>
                     <p class="job-warning" ng-if="selectedCount >= 65535">{{ t('job.countLimit') }}</p>
@@ -150,12 +151,12 @@
                     </ul>
                     <button type="button" class="link-btn" ng-click="copyFailures()">{{ t('job.copy') }}</button>
                 </div>
-                <div class="job-actions" ng-if="isProcessing.val || job.phase === 'preview' || job.phase === 'failed'">
+                <div class="job-actions task-actions" ng-if="isProcessing.val || job.phase === 'preview' || job.phase === 'failed'">
                     <button type="button" class="d-btn d-btn-sm" ng-class="recommendStream ? 'd-btn-secondary' : 'd-btn-primary'" ng-if="job.phase === 'preview'" ng-click="job.start()" ng-disabled="!selectedCount || selectedCount >= 65535 || selectedBytes > job.budget">{{ t('job.start') }}</button>
                     <button type="button" ng-class="recommendStream ? 'd-btn d-btn-primary d-btn-sm' : 'link-btn'" ng-if="job.phase === 'preview' && job.canStream" ng-disabled="zipTooLarge || !selectedCount || selectedCount >= 65535" ng-click="job.stream()">{{ t('job.streamZip') }}</button>
                     <button type="button" class="d-btn d-btn-primary d-btn-sm" ng-if="job.phase === 'failed'" ng-click="job.retry()">{{ job.streaming ? t('job.restart') : t('job.retry') }}</button>
                     <button type="button" class="d-btn d-btn-secondary d-btn-sm" ng-if="job.phase === 'failed' && job.failures.length && totalFiles.val > job.failures.length" ng-click="job.savePartial()">{{ t('job.save') }}</button>
-                    <button type="button" class="link-btn" ng-if="job.phase !== 'committing' && job.phase !== 'picking'" ng-click="job.cancel()">{{ t('job.cancel') }}</button>
+                    <button type="button" class="link-btn cancel-btn" ng-if="job.phase !== 'committing' && job.phase !== 'picking'" ng-click="job.cancel()">{{ t('job.cancel') }}</button>
                 </div>
             </section>
 

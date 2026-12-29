@@ -41,7 +41,7 @@ downGitI18nModule.constant('i18nSettings', {
             'phase.failed': '下载未完成',
             'phase.cancelled': '已取消',
             'phase.redirect': '已请求浏览器下载整仓',
-            'ux.folder': '下载整个目录，或先预览再挑选文件。',
+            'ux.folder': '只需要部分文件？选择「预览并选择」。',
             'ux.file': '大文件建议流式保存，直接写入磁盘，不经过加速通道。',
             'ux.find': '搜索文件名或路径',
             'ux.type': '全部类型',
@@ -106,7 +106,7 @@ downGitI18nModule.constant('i18nSettings', {
 
             'hero.title1': '把 GitHub 文件与目录',
             'hero.title2': '一键保存到本地',
-            'hero.sub': '粘贴链接即可下载，无需 clone，无需登录。支持任意公开仓库的单个文件与整个目录。',
+            'hero.sub': '粘贴公开仓库链接，下载单个文件或挑选目录中的内容。无需登录或克隆仓库。',
             'hero.feature.files': '文件与目录',
             'hero.feature.failover': '失败自动换线',
             'hero.feature.zip': '浏览器内打包',
@@ -118,6 +118,8 @@ downGitI18nModule.constant('i18nSettings', {
             'form.paste': '粘贴',
             'form.hint': '支持 <code>tree</code> 目录与 <code>blob</code> 文件链接',
             'form.example': '用示例试一试',
+            'form.whole': '下载整个目录',
+            'ux.chosen': '已选',
             'form.submit': '开始下载',
             'form.share': '生成分享链接',
 
@@ -189,7 +191,7 @@ downGitI18nModule.constant('i18nSettings', {
             'phase.failed': 'Download incomplete',
             'phase.cancelled': 'Cancelled',
             'phase.redirect': 'Repository download requested',
-            'ux.folder': 'Download the whole folder or preview it to select files.',
+            'ux.folder': 'Use Preview & select to download specific files.',
             'ux.file': 'For large files, stream directly to disk without acceleration.',
             'ux.find': 'Search names or paths',
             'ux.type': 'All types',
@@ -254,7 +256,7 @@ downGitI18nModule.constant('i18nSettings', {
 
             'hero.title1': 'Save GitHub files & folders',
             'hero.title2': 'in one click',
-            'hero.sub': 'Paste a link and download — no clone, no sign-in. Works with single files and whole folders in any public repository.',
+            'hero.sub': 'Paste a public repository link and pick the files you need. No sign-in or clone required.',
             'hero.feature.files': 'Files & folders',
             'hero.feature.failover': 'Auto failover',
             'hero.feature.zip': 'Zipped in browser',
@@ -266,6 +268,8 @@ downGitI18nModule.constant('i18nSettings', {
             'form.paste': 'Paste',
             'form.hint': 'Works with <code>tree</code> folders and <code>blob</code> file links',
             'form.example': 'Try an example',
+            'form.whole': 'Download folder',
+            'ux.chosen': 'Selected',
             'form.submit': 'Download',
             'form.share': 'Create share link',
 
