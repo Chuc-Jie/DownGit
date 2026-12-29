@@ -20,7 +20,7 @@
 3. 或者点 **生成分享链接**，得到形如
    `https://chuc-jie.github.io/DownGit/#/home?url=...` 的地址，复制发给别人即可。
 
-下载时页面顶部会显示“正在下载 N / M 个文件”。如果有文件没拿到，成功的文件照常打包，失败的文件会在右下角一次性列出（不再静默丢文件）。
+支持仓库首页、`tree`、`blob`、Raw 地址。目录可先预览、勾选再下载；分享的是原始目标和命名选项，不包含勾选结果。下载时可取消；部分文件失败时，可仅重试失败项或手动保存成功项。离开页面或开始新任务会丢弃未保存内容。
 
 ### 分享链接参数
 
@@ -44,7 +44,7 @@ https://chuc-jie.github.io/DownGit/#/home?url=<链接>&fileName=<文件名>&root
 
 ### 界面
 
-右上角的 `中文 | EN` 切换界面语言，选择记在浏览器里，也可以用 `?lang=en` 直接分享英文页面。窄屏会自动退回单列布局；「开始下载」右边的链环图标按钮用来生成分享链接；底部「高级设置」里可以改加速通道地址。
+右上角切换中文 / English。高级设置可配置加速通道、保存名称、ZIP 根目录，查看或清除最近 5 条本地记录（含交给浏览器的整仓请求，不含查询参数和片段）。整仓下载由浏览器接管，不应用自定义 ZIP 设置。
 
 ![填入链接生成分享链接，展开高级设置可修改加速通道](docs/images/screenshot-usage.jpg)
 
@@ -58,9 +58,9 @@ https://chuc-jie.github.io/DownGit/#/home?url=<链接>&fileName=<文件名>&root
 
 - **依赖全部本地化**：bootstrap / jQuery / AngularJS / JSZip 放进 `lib/`，不再依赖已停服的 `cdn.rawgit.com`、国内常连不上的 `ajax.googleapis.com` 与 `cdn.jsdelivr.net`。
 - **整仓下载改打 codeload**：`github.com/<o>/<r>/archive/<ref>.zip` → `codeload.github.com/<o>/<r>/zip/<ref>`（链接里没写分支时用 `zip/HEAD` 让 GitHub 自己解析默认分支）。codeload 不允许跨域读取，所以整仓仍是浏览器直接跳转下载；如果直连不通，页面会给出一条加速通道链接。
-- **单文件下载走对冲路由**（`app/shared/net.js`）：直连先发；1.5 秒没拿到首字节、或直接失败时，立刻用加速通道并发抢同一个文件，先到先得、另一路取消。404/403 视为终态，不重试也不触发加速。直连连续失败 3 次进入 20 秒跳闸期，期间直接双发。
+- **按资源调度**：单文件直取 Raw；目录复用首次 Contents 清单，对子目录用递归 Trees，截断时回退，不能确认完整则提示。最多同时处理 6 个文件，每个文件最多直连与加速两路。
 - **单文件直出**：只选一个文件时不再套一层 ZIP，直接保存原文件（文件名取自原路径，MIME 按扩展名推断）；只有 `fileName` 显式以 `.zip` 结尾才走打包。
-- **失败不再静默**：`$q.all` 改成“全部落定”语义，成功项照常打包，失败项集中提示。
+- **本地打包**：优先 Worker，无法启动时回退主线程。文件和压缩包仍需占用内存，建议大目录先预览或分批下载。
 - **加速通道可配置**：默认 `https://xget.xi-xu.me`，可在「高级设置 → 加速通道」换成自建实例并存进 localStorage；**保存空值 = 只用直连**。默认值在 `app/shared/net.js` 的 `netRouteDefaults.xgetBase`。
 - **界面重排**：左侧标题、右侧表单的双栏布局，窄屏退回单列。
 - **多语言界面**：所有界面文案集中到 `app/shared/i18n.js`（中文 / English），品牌行右侧一键切换；初始语言按 `?lang=` → 本地保存 → 浏览器语言 → 中文 依次决定。
@@ -69,7 +69,7 @@ https://chuc-jie.github.io/DownGit/#/home?url=<链接>&fileName=<文件名>&root
 
 ### 加速通道（xget）
 
-加速通道基于 [xixu-me/xget](https://github.com/xixu-me/xget)：它把 GitHub 的下载入口代理一遍，并带边缘缓存。本站在**直连能用时不会碰它**，只在直连失败或首字节太慢时兜底，所以正常使用不会更慢。
+加速通道基于 [xixu-me/xget](https://github.com/xixu-me/xget)。通常先直连，1.5 秒未收到正文进度或发生临时故障时启用另一路；持续传输不再受 9 秒总时长限制。直连多次失败可触发双发，加速多次胜出后会短暂优先。启用时，第三方实例可能收到公开文件路径；保存空地址可关闭。
 
 公开实例 `xget.xi-xu.me` 有 Cloudflare 限流（短时间内连续请求会 429），仅适合试用。长期使用建议自建：按 xget 的文档用 wrangler 部署，把 `ALLOWED_ORIGINS` 设成 `https://chuc-jie.github.io`，再把部署好的域名填进页面「高级设置 → 加速通道」。
 
@@ -91,7 +91,9 @@ node bench/serve.mjs .. 8898       # 模拟 Pages 子路径：http://127.0.0.1:8
 | 路径 | 内容 |
 |---|---|
 | `index.html` | 单页入口，引入 `lib/` 下的本地依赖 |
-| `app/home/` | 路由、首页表单、下载逻辑（`down-git.js`） |
+| `app/home/` | 路由、表单、下载任务与并发控制 |
+| `app/core/` | URL 解析、目录清单及 Worker 打包 |
+| `test/` | Node.js 22+ 离线回归，根目录运行 `node --test` |
 | `app/shared/net.js` | 直连/加速通道的对冲路由、超时、跳闸 |
 | `app/shared/i18n.js` | 中文 / English 文案表与语言切换 |
 | `lib/` | 本地化的第三方库 |
@@ -106,7 +108,8 @@ node bench/serve.mjs .. 8898       # 模拟 Pages 子路径：http://127.0.0.1:8
 | [docs/01-xget-能力调研.md](docs/01-xget-能力调研.md) | DownGit 请求模型、xget 能代理什么、本机网络实测 |
 | [docs/02-润滑方案评估.md](docs/02-润滑方案评估.md) | 「直连主力 + xget 兜底」的数据依据、三个机制 |
 | [docs/03-落地规格.md](docs/03-落地规格.md) | 分层架构、单文件状态机、错误分类/超时/跳闸参数 |
-| [docs/04-实现记录.md](docs/04-实现记录.md) | 已落地改动、验证结果、P2 未做项 |
+| [docs/04-实现记录.md](docs/04-实现记录.md) | 早期实现与验证记录 |
+| [docs/05-下载引擎优化.md](docs/05-下载引擎优化.md) | 本轮设计、验收与限制 |
 
 ### License
 
