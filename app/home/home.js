@@ -16,7 +16,7 @@ homeModule.config([
     function ($routeProvider) {
         $routeProvider
             .when('/home', {
-                templateUrl: 'app/home/home.html?v=20261229a',
+                templateUrl: 'app/home/home.html?v=20261229b',
                 controller: [
                 '$scope',
                 '$routeParams',
@@ -118,10 +118,12 @@ homeModule.config([
                     };
                     $scope.updateSelection = function() {
                         var count = 0, size = 0;
+                        $scope.selectionUnknown = false;
                         $scope.job.items.forEach(function(item) {
                             if (!item.selected) return;
                             count++;
-                            size += item.size || 0;
+                            if (item.unknown) $scope.selectionUnknown = true;
+                            else size += item.size || 0;
                         });
                         $scope.selectedCount = count;
                         $scope.selectedBytes = size;

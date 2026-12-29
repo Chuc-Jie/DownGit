@@ -93,6 +93,7 @@ test('both locales define template labels, phases and engine errors', () => {
     const keys = [...read('home/home.html').matchAll(/\bt(?:Html)?\('([\w.]+)'\)/g)].map(m => m[1]);
     for (const phase of 'listing preview downloading packing done failed cancelled redirect'.split(' ')) keys.push('phase.' + phase);
     for (const key of 'list limit empty pack incomplete failed'.split(' ')) keys.push('engine.' + key);
+    for (const key of 'pointer download size hash verify unavailable unknown'.split(' ')) keys.push('lfs.' + key);
     for (const locale of ['en', 'zh-CN']) for (const key of keys) assert.ok(messages[locale][key], locale + ': ' + key);
 });
 

@@ -47,6 +47,7 @@ downGitModule.factory('downGitService', [
                     if (job.phase === 'failed' && files.size) save();
                 }
             };
+            const lfs = $window.DownGitLfs;
             const files = new Map();
             const loaded = new Map();
             let info, chosen;
@@ -106,6 +107,10 @@ downGitModule.factory('downGitService', [
                     if (signal.aborted) return;
                     if (!items.length) return phase('failed', i18n.t('engine.empty'));
                     job.items = items.map(item => Object.assign({selected: true}, item));
+                    if (params.preview) {
+                        await pool(job.items.filter(item => lfs.candidate(item.size)), inspectPointer);
+                        if (signal.aborted) return;
+                    }
                     job.totalBytes = size(job.items);
                     phase('preview');
                     if (!params.preview) start();
@@ -146,39 +151,78 @@ downGitModule.factory('downGitService', [
                 update();
             }
 
+            async function pool(items, visit) {
+                let next = 0;
+                async function consume() {
+                    while (!signal.aborted && next < items.length) await visit(items[next++]);
+                }
+                await Promise.all(Array.from({length: Math.min(6, items.length)}, consume));
+            }
+
+            async function inspectPointer(item) {
+                try {
+                    const result = await netRoute.get(item.url, {responseType: 'arraybuffer', signal});
+                    if (!result.ok) { item.unknown = true; return; }
+                    item.pointer = lfs.parse(result.data);
+                    if (item.pointer) item.size = item.pointer.size;
+                    else if (result.data.byteLength <= 1024) item.cached = result.data;
+                    else item.size = result.data.byteLength;
+                } catch (error) {
+                    item.unknown = true;
+                }
+            }
+
+            async function fetchFile(item) {
+                function resize(bytes) {
+                    job.totalBytes += bytes - item.size;
+                    item.size = bytes;
+                }
+                function onProgress(event) {
+                    if (signal.aborted || job.phase !== 'downloading') return;
+                    if (!item.pointer && lfs.candidate(item.size || event.total)) return;
+                    if (!item.pointer && event.lengthComputable) {
+                        if (!item.size) resize(event.total);
+                    }
+                    record(item, event.loaded);
+                }
+                const options = {responseType: 'arraybuffer', signal, onProgress};
+                if (!item.pointer) {
+                    const raw = item.cached ? {ok: true, data: item.cached} : await netRoute.get(item.url, options);
+                    if (!raw.ok || signal.aborted) return raw;
+                    try { item.pointer = lfs.parse(raw.data); }
+                    catch (error) { return {ok: false, reason: 'lfs.pointer'}; }
+                    resize(item.pointer ? item.pointer.size : raw.data.byteLength);
+                    if (!item.pointer) return raw;
+                    record(item, 0);
+                }
+                const media = await netRoute.get(lfs.mediaUrl(item.url), {...options, hedge: false});
+                if (!media.ok || signal.aborted) return {...media, reason: 'lfs.download'};
+                const error = await lfs.verify(media.data, item.pointer);
+                return error ? {ok: false, reason: 'lfs.' + error} : media;
+            }
+
             async function download(pending) {
                 phase('downloading');
                 job.failures = [];
                 progress.downloadedFiles.val = files.size;
-                let next = 0;
-                async function consume() {
-                    while (!signal.aborted && next < pending.length) {
-                        const item = pending[next++];
-                        let result;
-                        try {
-                            result = await netRoute.get(item.url, {responseType: 'arraybuffer', signal,
-                                onProgress: event => {
-                                    if (signal.aborted || job.phase !== 'downloading') return;
-                                    if (chosen.length === 1 && event.lengthComputable) job.totalBytes = event.total;
-                                    record(item, event.loaded);
-                                }
-                            });
-                        } catch (error) {
-                            result = {ok: false, error: error.message};
-                        }
-                        if (signal.aborted) return;
-                        if (result.ok) {
-                            files.set(item, new Blob([result.data]));
-                            record(item, files.get(item).size);
-                        } else {
-                            job.failures.push({path: item.path, status: result.status || 0,
-                                error: netRoute.describe(result)});
-                            record(item, 0);
-                        }
-                        progress.downloadedFiles.val = files.size + job.failures.length;
+                await pool(pending, async item => {
+                    let result;
+                    try {
+                        result = await fetchFile(item);
+                    } catch (error) {
+                        result = {ok: false, status: 0, error: error.message, reason: item.pointer ? 'lfs.verify' : null};
                     }
-                }
-                await Promise.all(Array.from({length: Math.min(6, pending.length)}, consume));
+                    if (signal.aborted) return;
+                    if (result.ok) {
+                        files.set(item, new Blob([result.data]));
+                        record(item, files.get(item).size);
+                    } else {
+                        job.failures.push({path: item.path, status: result.status || 0,
+                            error: result.reason ? i18n.t(result.reason) : netRoute.describe(result)});
+                        record(item, 0);
+                    }
+                    progress.downloadedFiles.val = files.size + job.failures.length;
+                });
                 if (signal.aborted) return;
                 if (job.failures.length) phase('failed', i18n.t('engine.failed'));
                 else save();

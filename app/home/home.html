@@ -87,12 +87,12 @@
                     <div class="job-actions">
                         <button type="button" class="link-btn" ng-click="selectAll(true)">{{ t('job.all') }}</button>
                         <button type="button" class="link-btn" ng-click="selectAll(false)">{{ t('job.none') }}</button>
-                        <span>{{selectedCount}} / {{job.items.length}} · {{formatSize(selectedBytes)}}</span>
+                        <span>{{selectedCount}} / {{job.items.length}} · {{selectionUnknown ? t('lfs.unknown') : formatSize(selectedBytes)}}</span>
                     </div>
                     <div class="job-list">
                         <label ng-repeat="item in job.items | limitTo:page.size:page.offset track by item.path">
                             <input type="checkbox" ng-model="item.selected" ng-change="updateSelection()">
-                            <span>{{item.path}}</span><small>{{formatSize(item.size)}}</small>
+                            <span>{{item.path}}</span><small>{{item.pointer ? 'LFS · ' : ''}}{{item.unknown ? t('lfs.unknown') : formatSize(item.size)}}</small>
                         </label>
                     </div>
                     <div class="job-actions" ng-if="job.items.length > page.size">
@@ -106,7 +106,7 @@
                 <div ng-if="job.failures.length && (job.phase === 'failed' || job.phase === 'done')">
                     <p class="job-warning">{{ t('job.failures') }}: {{job.failures.length}}</p>
                     <ul class="job-list">
-                        <li ng-repeat="file in job.failures track by $index">{{file.path}} · {{file.status || file.error}}</li>
+                        <li ng-repeat="file in job.failures track by $index">{{file.path}} · {{file.error}} <span ng-if="file.status">(HTTP {{file.status}})</span></li>
                     </ul>
                     <button type="button" class="link-btn" ng-click="copyFailures()">{{ t('job.copy') }}</button>
                 </div>

@@ -5,6 +5,7 @@ global.self = global;
 global.JSZip = require('../lib/jszip.min.js');
 require('../app/core/archive');
 require('../app/core/catalog');
+require('../app/core/lfs');
 let factory;
 global.angular = {module: () => ({factory: (_, args) => { factory = args.at(-1); }})};
 require('../app/home/down-git');
@@ -15,7 +16,7 @@ function setup(count, download = async () => success) {
     const api = {get: async () => ({data: Array.from({length: count}, (_, i) => ({
         type: 'file', path: 'dir/' + i, size: 1
     }))})};
-    const host = {DownGitUrl, packArchive, saveAs: (blob, name) => saved.push({blob, name})};
+    const host = {DownGitUrl, DownGitLfs, packArchive, saveAs: (blob, name) => saved.push({blob, name})};
     const service = factory(api, {defer: Promise.withResolvers.bind(Promise)}, host,
         {get: download, describe: () => 'error', toXget: u => u}, {t: k => k}, {$applyAsync() {}});
     const progress = () => ({isProcessing: {}, totalFiles: {}, downloadedFiles: {}, fallback: {}});
@@ -111,4 +112,78 @@ test('rate limit, failed pack and retry recover without re-downloading', async (
     await until(job, 'failed'); assert.equal(job.error, 'engine.pack');
     s.host.packArchive = packArchive; job.retry();
     await until(job, 'done'); assert.equal(count, 1);
+});
+
+const model = 'https://github.com/opencv/opencv_zoo/blob/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx';
+const mediaUrl = model.replace('github.com/', 'media.githubusercontent.com/media/').replace('/blob/', '/');
+const object = Buffer.alloc(232589, 7);
+const oid = require('node:crypto').createHash('sha256').update(object).digest('hex');
+const pointer = Buffer.from(`version https://git-lfs.github.com/spec/v1\noid sha256:${oid}\nsize ${object.length}\n`);
+const response = data => ({ok: true, data: Uint8Array.from(data).buffer});
+test('YuNet: a 200 pointer must resolve to the verified object', async () => {
+    const calls = [];
+    const s = setup(0, async u => { calls.push(u); return response(u === mediaUrl ? object : pointer); });
+    const job = s.begin({url: model});
+    await until(job, 'done');
+    assert.equal(calls[1], mediaUrl);
+    assert.equal(job.totalBytes, object.length);
+    assert.equal(job.bytes, object.length);
+    assert.equal(s.saved[0].blob.size, object.length);
+});
+test('preview resolves pointer size without downloading media; corrupt objects never save', async () => {
+    for (const bad of [response(object.subarray(1)), response(Buffer.alloc(object.length)), {ok:false,status:404}]) {
+        let requests = 0, valid = false;
+        const s = setup(1, async u => {
+            requests++;
+            if (u.startsWith('https://raw.')) return response(pointer);
+            return valid ? response(object) : bad;
+        });
+        s.api.get = async () => ({data:[{type:'file',path:'dir/example #.onnx',size:pointer.length}]});
+        const job = s.begin({preview:true});
+        await until(job, 'preview');
+        assert.equal(requests, 1);
+        assert.equal(job.items[0].size, object.length);
+        job.start();
+        await until(job, 'failed');
+        assert.equal(s.saved.length, 0);
+        assert.equal(job.bytes, 0);
+        valid = true; job.retry();
+        await until(job, 'done');
+        assert.equal(requests, 3);
+        assert.deepEqual(await paths(s.saved[0]), ['dir/example #.onnx']);
+    }
+});
+test('cancelling media prevents late save', async () => {
+    const gate = Promise.withResolvers();
+    let signal;
+    const s = setup(0, async (u, opts) => {
+        if (u !== mediaUrl) return response(pointer);
+        signal = opts.signal; return gate.promise;
+    });
+    const job = s.begin({url:model}); await tick();
+    job.cancel(); gate.resolve(response(object)); await tick();
+    assert.equal(signal.aborted, true);
+    assert.equal(s.saved.length, 0);
+});
+test('preview keeps ordinary 131-byte files and rejects malformed LFS metadata', async () => {
+    let calls = 0;
+    const s = setup(1, async () => { calls++; return response(Buffer.alloc(131)); });
+    s.api.get = async () => ({data:[{type:'file', path:'dir/normal', size:131}]});
+    const job = s.begin({preview:true});
+    await until(job, 'preview'); job.start(); await until(job, 'done');
+    assert.equal(calls, 1);
+    assert.throws(() => DownGitLfs.parse(Buffer.from('version https://git-lfs.github.com/spec/v1\noid sha256:invalid\nsize 10\n')));
+    assert.equal(DownGitLfs.mediaUrl('https://raw.githubusercontent.com/a/b/main/a%20%23'), 'https://media.githubusercontent.com/media/a/b/main/a%20%23');
+});
+test('direct directory download corrects pointer totals without preview', async () => {
+    const s = setup(1, async (u, opts) => {
+        const data = u.startsWith('https://raw.') ? pointer : object;
+        opts.onProgress({lengthComputable: true, loaded:data.length, total:data.length});
+        return response(data);
+    });
+    s.api.get = async () => ({data:[{type:'file',path:'dir/model',size:pointer.length}]});
+    const job = s.begin();
+    await until(job, 'done');
+    assert.equal(job.totalBytes, object.length);
+    assert.equal(job.bytes, object.length);
 });
