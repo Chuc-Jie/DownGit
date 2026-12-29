@@ -59,6 +59,7 @@ https://chuc-jie.github.io/DownGit/#/home?url=<链接>&fileName=<文件名>&root
 - **依赖全部本地化**：bootstrap / jQuery / AngularJS / JSZip 放进 `lib/`，不再依赖已停服的 `cdn.rawgit.com`、国内常连不上的 `ajax.googleapis.com` 与 `cdn.jsdelivr.net`。
 - **整仓下载改打 codeload**：`github.com/<o>/<r>/archive/<ref>.zip` → `codeload.github.com/<o>/<r>/zip/<ref>`（链接里没写分支时用 `zip/HEAD` 让 GitHub 自己解析默认分支）。codeload 不允许跨域读取，所以整仓仍是浏览器直接跳转下载；如果直连不通，页面会给出一条加速通道链接。
 - **按资源调度**：单文件直取 Raw；目录复用首次 Contents 清单，对子目录用递归 Trees，截断时回退，不能确认完整则提示。最多同时处理 6 个文件，每个文件最多直连与加速两路。
+- **Git LFS**：单文件和目录支持标准 Git LFS v1 指针。预览会探测典型大小的小文件，识别后标出 LFS 和对象大小。GitHub Media 直连获取的对象必须通过长度与 SHA-256 验证（需 HTTPS 或 localhost），失败可重试。整仓跳转不适用。
 - **单文件直出**：只选一个文件时不再套一层 ZIP，直接保存原文件（文件名取自原路径，MIME 按扩展名推断）；只有 `fileName` 显式以 `.zip` 结尾才走打包。
 - **本地打包**：优先 Worker，无法启动时回退主线程。文件和压缩包仍需占用内存，建议大目录先预览或分批下载。
 - **加速通道可配置**：默认 `https://xget.xi-xu.me`，可在「高级设置 → 加速通道」换成自建实例并存进 localStorage；**保存空值 = 只用直连**。默认值在 `app/shared/net.js` 的 `netRouteDefaults.xgetBase`。
@@ -110,6 +111,7 @@ node bench/serve.mjs .. 8898       # 模拟 Pages 子路径：http://127.0.0.1:8
 | [docs/03-落地规格.md](docs/03-落地规格.md) | 分层架构、单文件状态机、错误分类/超时/跳闸参数 |
 | [docs/04-实现记录.md](docs/04-实现记录.md) | 早期实现与验证记录 |
 | [docs/05-下载引擎优化.md](docs/05-下载引擎优化.md) | 本轮设计、验收与限制 |
+| [docs/06-Git-LFS.md](docs/06-Git-LFS.md) | Git LFS 处理、YuNet 验收及限制 |
 
 ### License
 
