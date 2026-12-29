@@ -16,7 +16,7 @@ homeModule.config([
     function ($routeProvider) {
         $routeProvider
             .when('/home', {
-                templateUrl: 'app/home/home.html?v=20261229c',
+                templateUrl: 'app/home/home.html?v=20261229d',
                 controller: [
                 '$scope',
                 '$routeParams',
@@ -109,6 +109,10 @@ homeModule.config([
                         $scope.canPreview = info && info.kind === 'tree';
                     });
 
+                    $scope.formatDuration = function(seconds) {
+                        var pad = function(n) { return ('0' + n).slice(-2); };
+                        return Math.floor(seconds / 3600) + ':' + pad(Math.floor(seconds / 60) % 60) + ':' + pad(seconds % 60);
+                    };
                     $scope.formatSize = function(bytes) {
                         if (typeof bytes !== 'number') return '—';
                         var units = ['B', 'KiB', 'MiB', 'GiB'];
@@ -123,7 +127,7 @@ homeModule.config([
                             if (!item.selected) return;
                             count++;
                             if (item.unknown) $scope.selectionUnknown = true;
-                            else size += item.size || 0;
+                            size += item.size || 0;
                         });
                         $scope.selectedCount = count;
                         $scope.selectedBytes = size;

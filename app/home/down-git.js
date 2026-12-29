@@ -59,7 +59,10 @@ downGitModule.factory('downGitService', [
             const params = Object.assign({}, parameters);
             const controller = new AbortController();
             const signal = controller.signal;
+            const transfer = $window.DownGitTransfer;
             const job = {
+                budget: transfer.budget($window.navigator && $window.navigator.deviceMemory),
+                speed: 0, eta: null, active: 0, current: "",
                 items: [], failures: [], bytes: 0, totalBytes: 0, percent: 0, error: '',
                 cancel, start, retry, refresh, savePartial: () => {
                     if (job.phase === 'failed' && files.size) save();
@@ -145,10 +148,10 @@ downGitModule.factory('downGitService', [
                         if (signal.aborted) return;
                         if (!items.length) return phase('failed', i18n.t('engine.empty'));
                         job.items = items.map(item => ({...item, selected: !excluded.has(item.path)}));
-                        if (cacheable) {
+                        if (info.kind === 'tree' && job.items.length < 65535 && size(job.items) <= job.budget) {
                             await pool(job.items.filter(item => lfs.candidate(item.size)), inspectPointer);
                             if (signal.aborted) return;
-                            if (items.length <= 2000 && !job.items.some(item => item.unknown)) {
+                            if (cacheable && items.length <= 2000 && !job.items.some(item => item.unknown)) {
                                 const snapshot = job.items.map(({path, url, size, pointer}) => ({path, url, size, pointer}));
                                 previews.set(key, {items: snapshot, expires: Date.now() + 30000});
                                 if (previews.size > 8) previews.delete(previews.keys().next().value);
@@ -175,6 +178,7 @@ downGitModule.factory('downGitService', [
             function start() {
                 if (job.phase !== 'preview') return;
                 chosen = job.items.filter(item => item.selected);
+                if (size(chosen) > job.budget || chosen.length >= 65535) return;
                 if (!chosen.length) return;
                 job.totalBytes = size(chosen);
                 progress.totalFiles.val = chosen.length;
@@ -207,7 +211,7 @@ downGitModule.factory('downGitService', [
 
             async function inspectPointer(item) {
                 try {
-                    const result = await netRoute.get(item.url, {responseType: 'arraybuffer', signal});
+                    const result = await netRoute.get(item.url, {responseType: 'arraybuffer', signal, maxBytes: 1024});
                     if (!result.ok) { item.unknown = true; return; }
                     item.pointer = lfs.parse(result.data);
                     if (item.pointer) item.size = item.pointer.size;
@@ -231,17 +235,25 @@ downGitModule.factory('downGitService', [
                     }
                     record(item, event.loaded);
                 }
-                const options = {responseType: 'arraybuffer', signal, onProgress};
+                const excess = {ok: false, reason: 'job.budget'};
+                const available = job.budget - job.totalBytes + item.size;
+                const options = {responseType: 'arraybuffer', signal, onProgress, maxBytes: available};
+                if (item.size > available) return excess;
                 if (!item.pointer) {
                     const raw = item.cached ? {ok: true, data: item.cached} : await netRoute.get(item.url, options);
+                    if (raw.oversize) return excess;
                     if (!raw.ok || signal.aborted) return raw;
                     try { item.pointer = lfs.parse(raw.data); }
                     catch (error) { return {ok: false, reason: 'lfs.pointer'}; }
                     resize(item.pointer ? item.pointer.size : raw.data.byteLength);
+                    if (job.totalBytes > job.budget) return excess;
                     if (!item.pointer) return raw;
                     record(item, 0);
                 }
-                const media = await netRoute.get(lfs.mediaUrl(item.url), {...options, hedge: false});
+                const media = await netRoute.get(lfs.mediaUrl(item.url), {
+                    ...options, hedge: false, maxBytes: Math.min(available, item.pointer.size)
+                });
+                if (media.oversize) return {ok: false, reason: 'lfs.size'};
                 if (!media.ok || signal.aborted) return {...media, reason: 'lfs.download'};
                 const error = await lfs.verify(media.data, item.pointer);
                 return error ? {ok: false, reason: 'lfs.' + error} : media;
@@ -251,7 +263,9 @@ downGitModule.factory('downGitService', [
                 phase('downloading');
                 job.failures = [];
                 progress.downloadedFiles.val = files.size;
-                await pool(pending, async item => {
+                const stop = transfer.meter(job, update);
+                signal.addEventListener('abort', stop, {once: true});
+                async function visit(item) {
                     let result;
                     try {
                         result = await fetchFile(item);
@@ -268,7 +282,14 @@ downGitModule.factory('downGitService', [
                         record(item, 0);
                     }
                     progress.downloadedFiles.val = files.size + job.failures.length;
-                });
+                    return result;
+                }
+                try {
+                    await transfer.schedule(pending, visit, job, signal, update);
+                } finally {
+                    stop();
+                    signal.removeEventListener('abort', stop);
+                }
                 if (signal.aborted) return;
                 if (job.failures.length) phase('failed', i18n.t('engine.failed'));
                 else save();

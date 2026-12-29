@@ -138,3 +138,12 @@ test("concurrent requests have independent stall timers and retries", async () =
     assert.ok((await active).ok && (await slow).ok);
     assert.equal(timers.size, 0);
 });
+
+test("oversize XHR cancels both routes without retry or breaker penalty", async () => {
+    const {route, requests, tick} = fixture();
+    const result = route.get(url, {maxBytes: 1024});
+    tick(1501); requests[0].progress(1025);
+    assert.equal((await result).oversize, true);
+    assert.equal(requests.length, 2);
+    assert.ok(requests.every(r => r.aborted));
+});

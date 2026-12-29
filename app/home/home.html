@@ -81,7 +81,12 @@
                          ng-attr-aria-label="{{ t('phase.' + job.phase) }}" ng-attr-aria-valuenow="{{job.percent}}">
                         <div class="progress-fill" ng-style="{width: job.percent + '%'}"></div>
                     </div>
-                    <p class="hint" ng-if="job.phase === 'downloading'">{{formatSize(job.bytes)}}<span ng-if="job.totalBytes"> / {{formatSize(job.totalBytes)}}</span></p>
+                    <div class="hint" ng-if="job.phase === 'downloading'">
+                        {{formatSize(job.bytes)}}<span ng-if="job.totalBytes"> / {{formatSize(job.totalBytes)}}</span>
+                        <span ng-if="job.speed"> · {{formatSize(job.speed)}}/s</span>
+                        <span ng-if="job.eta"> · {{ t('job.eta') }} {{formatDuration(job.eta)}}</span>
+                        <div ng-if="job.active">{{ t('job.active') }} ({{job.active}}/{{job.limit}}) · <bdi>{{job.current}}</bdi></div>
+                    </div>
                 </div>
                 <div ng-if="job.phase === 'preview'">
                     <div class="job-actions">
@@ -102,7 +107,9 @@
                         <span>{{page.offset / page.size + 1}}</span>
                         <button type="button" class="link-btn" ng-click="page.offset = page.offset + page.size" ng-disabled="page.offset + page.size >= job.items.length">{{ t('job.next') }}</button>
                     </div>
-                    <p class="job-warning" ng-if="selectedBytes >= 104857600">{{ t('job.large') }}</p>
+                    <p class="job-warning" ng-if="selectedCount >= 65535">{{ t('job.countLimit') }}</p>
+                    <p class="job-warning" ng-if="selectedBytes > job.budget">{{ t('job.budget') }} {{ t('job.budgetLabel') }} {{formatSize(job.budget)}}</p>
+                    <p class="job-warning" ng-if="selectedBytes >= 104857600 && selectedBytes <= job.budget">{{ t('job.large') }}</p>
                 </div>
                 <p class="job-warning" ng-if="job.error" role="alert">{{job.error}}
                     <span ng-if="job.retryAt">{{ t('engine.retryAt') }} {{job.retryAt | date:'yyyy-MM-dd HH:mm:ss'}}</span>
@@ -115,7 +122,7 @@
                     <button type="button" class="link-btn" ng-click="copyFailures()">{{ t('job.copy') }}</button>
                 </div>
                 <div class="job-actions" ng-if="isProcessing.val || job.phase === 'preview' || job.phase === 'failed'">
-                    <button type="button" class="d-btn d-btn-primary d-btn-sm" ng-if="job.phase === 'preview'" ng-click="job.start()" ng-disabled="!selectedCount">{{ t('job.start') }}</button>
+                    <button type="button" class="d-btn d-btn-primary d-btn-sm" ng-if="job.phase === 'preview'" ng-click="job.start()" ng-disabled="!selectedCount || selectedCount >= 65535 || selectedBytes > job.budget">{{ t('job.start') }}</button>
                     <button type="button" class="d-btn d-btn-primary d-btn-sm" ng-if="job.phase === 'failed'" ng-click="job.retry()">{{ t('job.retry') }}</button>
                     <button type="button" class="d-btn d-btn-secondary d-btn-sm" ng-if="job.phase === 'failed' && job.failures.length && totalFiles.val > job.failures.length" ng-click="job.savePartial()">{{ t('job.save') }}</button>
                     <button type="button" class="link-btn" ng-click="job.cancel()">{{ t('job.cancel') }}</button>

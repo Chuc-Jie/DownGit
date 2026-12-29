@@ -6,6 +6,7 @@ global.JSZip = require('../lib/jszip.min.js');
 require('../app/core/archive');
 require('../app/core/catalog');
 require('../app/core/lfs');
+require('../app/core/transfer');
 let factory;
 global.angular = {module: () => ({factory: (_, args) => { factory = args.at(-1); }})};
 require('../app/home/down-git');
@@ -16,7 +17,7 @@ function setup(count, download = async () => success) {
     const api = {get: async () => ({data: Array.from({length: count}, (_, i) => ({
         type: 'file', path: 'dir/' + i, size: 1
     }))})};
-    const host = {DownGitUrl, DownGitLfs, packArchive, saveAs: (blob, name) => saved.push({blob, name})};
+    const host = {DownGitUrl, DownGitLfs, DownGitTransfer, packArchive, saveAs: (blob, name) => saved.push({blob, name})};
     const service = factory(api, {defer: Promise.withResolvers.bind(Promise)}, host,
         {get: download, describe: () => 'error', toXget: u => u}, {t: k => k}, {$applyAsync() {}});
     const progress = () => ({isProcessing: {}, totalFiles: {}, downloadedFiles: {}, fallback: {}});
@@ -37,12 +38,15 @@ test('100 files: six active tasks, lock through save, one zip suffix', async () 
     const s = setup(100, async () => {
         peak = Math.max(++active, peak); await tick(); active--; return success;
     });
+    const gate = Promise.withResolvers();
+    s.host.packArchive = async (...args) => { await gate.promise; return packArchive(...args); };
     const p = s.progress();
     const job = s.begin({fileName: 'demo.zip'}, p);
     assert.equal(p.isProcessing.val, true);
     assert.equal(s.begin({}, p), job);
     await until(job, 'packing');
     assert.equal(p.isProcessing.val, true);
+    gate.resolve();
     await until(job, 'done');
     assert.equal(p.isProcessing.val, false);
     assert.equal(peak, 6);
@@ -239,4 +243,32 @@ test('preview expiry, selection on refresh and primary limit reset', async t => 
     assert.equal(other.retryAt,1800000120000);
     const cached = s.begin({preview:true}); await until(cached,'preview');
     assert.equal(cached.cached,true);
+});
+test('oversized directory returns to selection before issuing downloads', async () => {
+    let requests = 0;
+    const s = setup(2, async () => { requests++; return success; });
+    s.api.get = async () => ({data:[{type:'file',path:'dir/big',size:600*1024**2},{type:'file',path:'dir/small',size:1}]});
+    const job = s.begin(); await tick(); assert.equal(job.phase, 'preview');
+    assert.equal(requests,0); job.items[0].selected = false; job.start();
+    await until(job, 'done'); assert.equal(requests,1);
+});
+test('large LFS declaration stops before Media request', async () => {
+    let calls = 0;
+    const s = setup(0, async () => { calls++; return response(Buffer.from(pointer.toString().replace("232589", "1073741824"))); });
+    const job = s.begin({url:model}); await until(job, 'failed');
+    assert.equal(calls,1); assert.equal(job.failures[0].error,'job.budget');
+});
+test('1200-file tree: bounded peak, unique paths and full ZIP', async t => {
+    let active = 0, peak = 0;
+    const s = setup(0, async () => {
+        peak = Math.max(peak, ++active); await tick(); active--; return success;
+    });
+    const tree = Array.from({length:1200}, (_,i) => ({type:"blob",path:`文件-${i}.txt`, size:1}));
+    s.api.get = async url => ({data:url.includes('/git/trees/') ? {tree} : [{type:'dir',path:'dir/sub',sha:'abc'}]});
+    const job = s.begin();
+    await until(job,'done');
+    const names = await paths(s.saved[0]);
+    assert.equal(peak,6); assert.equal(names.length,1200); assert.equal(new Set(names).size,1200);
+    assert.ok(names.includes('dir/sub/文件-1199.txt'));
+    t.diagnostic(`peak=${peak}, entries=${names.length}, zip=${s.saved[0].blob.size}`);
 });

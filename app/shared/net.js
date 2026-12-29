@@ -101,6 +101,13 @@ downGitNetModule.factory('netRoute', [
             var loaded = 0;
 
             // 只限制等待首字节和传输停滞的时间，不限制正常传输的总时长。
+            function tooLarge(bytes) {
+                if (opts.maxBytes == null || !(bytes > opts.maxBytes)) return false;
+                finish({ok: false, oversize: true, status: 0, via: opts.via, url: url});
+                xhr.abort();
+                return true;
+            }
+
             function watch(ms) {
                 $window.clearTimeout(idleTimer);
                 idleTimer = $window.setTimeout(function () {
@@ -123,12 +130,14 @@ downGitNetModule.factory('netRoute', [
                 xhr.responseType = opts.responseType || 'arraybuffer';
                 xhr.onprogress = function (event) {
                     if (settled || event.loaded <= loaded || xhr.status < 200 || xhr.status >= 300) return;
+                    if (tooLarge(event.loaded) || (event.lengthComputable && tooLarge(event.total))) return;
                     loaded = event.loaded;
                     watch(opts.stallTimeoutMs || opts.timeoutMs || DEFAULTS.timeoutMs);
                     opts.onProgress(event);
                 };
                 xhr.onload = function () {
                     var ok = xhr.status >= 200 && xhr.status < 300;
+                    if (ok && xhr.response && tooLarge(xhr.response.byteLength)) return;
                     finish({
                         ok: ok,
                         status: xhr.status,
@@ -258,6 +267,7 @@ downGitNetModule.factory('netRoute', [
 
             function settle(result) {
                 if (done) return;
+                if (result.oversize) return finish(result);
                 var direct = result.via === "direct";
                 var terminal = isTerminal(result);
                 if (!result.aborted) {
@@ -326,7 +336,7 @@ downGitNetModule.factory('netRoute', [
 
             function attempt(n) {
                 return runOnce(url, opts).then(function (result) {
-                    if (result.ok || result.aborted || isTerminal(result) || n >= rounds) {
+                    if (result.ok || result.aborted || result.oversize || isTerminal(result) || n >= rounds) {
                         return result;
                     }
                     return attempt(n + 1);
