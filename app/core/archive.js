@@ -67,6 +67,7 @@
         let offset = 0, directorySize = 0, ready = true;
         function begin() {
             if (!ready) throw new Error('ZIP sink busy or closed');
+            check(signal);
             ready = false;
         }
         async function add(path, chunks) {
@@ -81,18 +82,25 @@
             const limit = 0xffffffff - directorySize - 22;
             requireZip32(offset < limit);
             await writable.write(placeholder);
+            check(signal);
             let size = 0, crc = -1;
             for await (const bytes of chunks) {
+                check(signal);
                 if (!(bytes instanceof Uint8Array)) throw new TypeError('Expected Uint8Array');
                 requireZip32(offset + bytes.byteLength < limit);
                 crc = crcUpdate(crc, bytes);
                 size += bytes.byteLength;
                 offset += bytes.byteLength;
                 await writable.write(bytes);
+                check(signal);
             }
+            check(signal);
             await writable.seek(start);
+            check(signal);
             await writable.write(header(name, size, ~crc));
+            check(signal);
             await writable.seek(offset);
+            check(signal);
             directory.push(header(name, size, ~crc, start));
             ready = true;
         }
@@ -178,7 +186,7 @@
                 resolve(pack(entries, progress, signal));
             }
             try {
-                worker = new host.Worker('app/core/archive.js?v=20261229f');
+                worker = new host.Worker('app/core/archive.js?v=20261229k');
                 signal.addEventListener('abort', cancel);
                 worker.onerror = fallback;
                 worker.onmessage = ({data}) => {

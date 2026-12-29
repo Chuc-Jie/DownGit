@@ -6,6 +6,20 @@ const JSZip = require('../lib/jszip.min.js');
 global.self = global;
 require('../app/core/archive');
 
+test('streaming ZIP stops at every cancellation boundary before patching or seeking again', async () => {
+    for (let stop = 0; stop <= 5; stop++) {
+        const controller = new AbortController();
+        let calls = 0;
+        async function operation() {
+            if (++calls === stop) controller.abort();
+        }
+        const zip = createZipSink({write: operation, seek: operation}, controller.signal);
+        if (!stop) controller.abort();
+        await assert.rejects(zip.add('a.txt', [Buffer.from('hello')]), /cancelled/);
+        assert.equal(calls, stop);
+    }
+});
+
 function memoryFile() {
     const bytes = Buffer.alloc(4096);
     let pos = 0;
