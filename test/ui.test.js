@@ -106,3 +106,47 @@ test('a new download releases the previous failed job', () => {
     assert.equal(first.phase, 'cancelled');
     assert.equal(calls.length, 2);
 });
+test('preview filters across pages without changing selection or archive order', () => {
+    const {scope, events} = mount();
+    const items = Array.from({length: 60}, (_, i) => ({path: `中文/A${i}.BIN`, size: i, selected: true}));
+    items.push({path: 'README', size: 5, selected: true}, {path: 'x.bin', unknown: true, selected: true});
+    scope.job = {items, canStream: true, budget: 512};
+    events['job.phase']('preview');
+    assert.equal(scope.recommendStream, true);
+    scope.page.offset = 50;
+    Object.assign(scope.page, {query: ' 中文/a ', type: '.bin', sort: 'size'});
+    scope.filterPreview();
+    assert.equal(scope.page.offset, 0);
+    assert.equal(scope.matches.length, 60);
+    assert.equal(scope.matches[0], items[59]);
+    assert.equal(items[0].size, 0);
+    scope.selectAll(false);
+    assert.equal(scope.selectedCount, 2);
+    assert.equal(scope.selectionUnknown, true);
+    scope.page.query = ''; scope.filterPreview();
+    assert.equal(scope.matches.at(-1), items[61]);
+    scope.onlyMatches();
+    assert.equal(scope.selectedCount, 61);
+    assert.equal(items[60].selected, false);
+    scope.page.query = 'absent'; scope.filterPreview(); scope.onlyMatches();
+    assert.equal(scope.selectedCount, 61);
+    scope.resetPreview();
+    assert.equal(scope.matches.length, 62);
+    assert.equal(scope.selectedCount, 61);
+    events['job.phase']('cancelled');
+    assert.equal(scope.matches, null);
+});
+
+test('preview distinguishes extensionless paths and ZIP limits from memory budget', () => {
+    const {scope, events} = mount();
+    scope.job = {items: [{path: 'a.b/.env', size: 10}, {path: 'x.TXT', size: 20}], budget: 10, canStream: true};
+    events['job.phase']('preview');
+    scope.page.type = '-'; scope.filterPreview(); scope.selectAll(true);
+    assert.equal(scope.selectedBytes, 10);
+    assert.equal(scope.recommendStream, false);
+    scope.resetPreview(); scope.selectAll(true);
+    assert.equal(scope.recommendStream, true);
+    scope.job.items[0].size = 0xffffffff; scope.updateSelection();
+    assert.equal(scope.zipTooLarge, true);
+    assert.equal(scope.recommendStream, false);
+});

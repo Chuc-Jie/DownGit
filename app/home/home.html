@@ -58,6 +58,8 @@
                     <button type="button" class="link-btn" ng-if="canStreamFile" ng-disabled="locked()" ng-click="download(false, true)">{{ t('job.streamFile') }}</button>
                 </p>
 
+                <p class="hint" ng-if="canPreview && !locked()">{{t('ux.folder')}}</p>
+                <p class="hint" ng-if="canStreamFile && !locked()">{{t('ux.file')}}</p>
                 <div class="actions">
                     <button type="submit" class="d-btn d-btn-primary" ng-disabled="locked()">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
@@ -83,6 +85,10 @@
                         <div class="progress-fill" ng-style="{width: job.percent + '%'}"></div>
                     </div>
                     <div class="hint" ng-if="job.phase === 'downloading'">
+                        <div class="transfer-counts">
+                            <strong>{{t('ux.success')}} {{downloadedFiles.val - job.failures.length}}</strong>
+                            <span ng-class="{'job-warning': job.failures.length}">{{t('job.failures')}} {{job.failures.length}}</span>
+                        </div>
                         {{formatSize(job.bytes)}}<span ng-if="job.totalBytes"> / {{formatSize(job.totalBytes)}}</span>
                         <span ng-if="job.speed"> · {{formatSize(job.speed)}}/s</span>
                         <span ng-if="job.eta"> · {{ t('job.eta') }} {{formatDuration(job.eta)}}</span>
@@ -90,31 +96,53 @@
                     </div>
                 </div>
                 <div ng-if="job.phase === 'preview'">
+                    <div class="preview-tools">
+                        <input type="search" ng-model="page.query" ng-change="filterPreview()" placeholder="{{t('ux.find')}}" aria-label="{{t('ux.find')}}">
+                        <select ng-model="page.type" ng-change="filterPreview()" aria-label="{{t('ux.type')}}">
+                            <option value="">{{t('ux.type')}}</option>
+                            <option ng-repeat="ext in types" value="{{ext}}">{{ext === '-' ? t('ux.noext') : ext}}</option>
+                        </select>
+                        <select ng-model="page.sort" ng-change="filterPreview()" aria-label="{{t('ux.sort')}}">
+                            <option value="">{{t('ux.original')}}</option>
+                            <option value="path">{{t('ux.name')}}</option>
+                            <option value="size">{{t('ux.size')}}</option>
+                        </select>
+                    </div>
+                    <div class="job-actions" ng-if="page.query || page.type || page.sort">
+                        <span role="status">{{t('ux.matches')}} {{matches.length}} / {{job.items.length}}</span>
+                        <button type="button" class="link-btn" ng-click="resetPreview()">{{t('ux.reset')}}</button>
+                        <button type="button" class="link-btn" ng-disabled="!matches.length" ng-click="onlyMatches()">{{t('ux.only')}}</button>
+                    </div>
+                    <p ng-if="!matches.length">{{t('ux.empty')}}</p>
                     <div class="job-actions">
                         <span ng-if="job.cached">{{ t('engine.cached') }}</span>
                         <button type="button" class="link-btn" ng-click="job.refresh()">{{ t('engine.refresh') }}</button>
-                        <button type="button" class="link-btn" ng-click="selectAll(true)">{{ t('job.all') }}</button>
-                        <button type="button" class="link-btn" ng-click="selectAll(false)">{{ t('job.none') }}</button>
-                        <span>{{selectedCount}} / {{job.items.length}} · {{selectionUnknown ? t('lfs.unknown') : formatSize(selectedBytes)}}</span>
+                        <button type="button" class="link-btn" ng-click="selectAll(true)">{{ page.query || page.type ? t('ux.all') : t('job.all') }}</button>
+                        <button type="button" class="link-btn" ng-click="selectAll(false)">{{ page.query || page.type ? t('ux.none') : t('job.none') }}</button>
+                        <strong aria-live="polite">{{page.query || page.type ? t('ux.selected') : ''}} {{selectedCount}} / {{job.items.length}} · {{selectionUnknown ? t('lfs.unknown') : formatSize(selectedBytes)}}</strong>
                     </div>
                     <div class="job-list">
-                        <label ng-repeat="item in job.items | limitTo:page.size:page.offset track by item.path">
+                        <label ng-repeat="item in matches | limitTo:page.size:page.offset track by item.path">
                             <input type="checkbox" ng-model="item.selected" ng-change="updateSelection()">
                             <span>{{item.path}}</span><small>{{item.pointer ? 'LFS · ' : ''}}{{item.unknown ? t('lfs.unknown') : formatSize(item.size)}}</small>
                         </label>
                     </div>
-                    <div class="job-actions" ng-if="job.items.length > page.size">
+                    <div class="job-actions" ng-if="matches.length > page.size">
                         <button type="button" class="link-btn" ng-click="page.offset = page.offset - page.size" ng-disabled="!page.offset">{{ t('job.prev') }}</button>
                         <span>{{page.offset / page.size + 1}}</span>
-                        <button type="button" class="link-btn" ng-click="page.offset = page.offset + page.size" ng-disabled="page.offset + page.size >= job.items.length">{{ t('job.next') }}</button>
+                        <button type="button" class="link-btn" ng-click="page.offset = page.offset + page.size" ng-disabled="page.offset + page.size >= matches.length">{{ t('job.next') }}</button>
                     </div>
                     <p class="job-warning" ng-if="selectedCount >= 65535">{{ t('job.countLimit') }}</p>
-                    <p class="job-warning" ng-if="selectedBytes > job.budget">{{ t('job.budget') }} {{ t('job.budgetLabel') }} {{formatSize(job.budget)}}</p>
-                    <p class="job-warning" ng-if="selectedBytes >= 104857600 && selectedBytes <= job.budget">{{ t('job.large') }}</p>
+                    <p class="job-warning" ng-if="zipTooLarge">{{t('job.zipLimit')}}</p>
+                    <p class="job-warning" ng-if="!zipTooLarge && selectedBytes > job.budget">{{t('ux.limit')}} {{formatSize(job.budget)}}. {{recommendStream ? '' : t('ux.split')}}</p>
+                    <p class="save-guide" ng-if="recommendStream">{{t('ux.stream')}}</p>
+                    <p class="hint" ng-if="selectedCount && selectedCount < 65535 && !recommendStream && selectedBytes <= job.budget">{{selectedBytes >= 104857600 || selectionUnknown ? t('job.large') : t('ux.normal')}}</p>
                 </div>
                 <p class="job-warning" ng-if="job.error" role="alert">{{job.error}}
                     <span ng-if="job.retryAt">{{ t('engine.retryAt') }} {{job.retryAt | date:'yyyy-MM-dd HH:mm:ss'}}</span>
                 </p>
+                <p class="hint" ng-if="job.phase === 'failed' && job.streaming">{{t('ux.direct')}}</p>
+                <p class="hint" ng-if="job.phase === 'failed' && job.failures.length && totalFiles.val > job.failures.length">{{t('ux.recover')}}</p>
                 <div ng-if="job.failures.length && (job.phase === 'failed' || job.phase === 'done')">
                     <p class="job-warning">{{ t('job.failures') }}: {{job.failures.length}}</p>
                     <ul class="job-list">
@@ -123,8 +151,8 @@
                     <button type="button" class="link-btn" ng-click="copyFailures()">{{ t('job.copy') }}</button>
                 </div>
                 <div class="job-actions" ng-if="isProcessing.val || job.phase === 'preview' || job.phase === 'failed'">
-                    <button type="button" class="d-btn d-btn-primary d-btn-sm" ng-if="job.phase === 'preview'" ng-click="job.start()" ng-disabled="!selectedCount || selectedCount >= 65535 || selectedBytes > job.budget">{{ t('job.start') }}</button>
-                    <button type="button" class="link-btn" ng-if="job.phase === 'preview' && job.canStream" ng-disabled="!selectedCount || selectedCount >= 65535" ng-click="job.stream()">{{ t('job.streamZip') }}</button>
+                    <button type="button" class="d-btn d-btn-sm" ng-class="recommendStream ? 'd-btn-secondary' : 'd-btn-primary'" ng-if="job.phase === 'preview'" ng-click="job.start()" ng-disabled="!selectedCount || selectedCount >= 65535 || selectedBytes > job.budget">{{ t('job.start') }}</button>
+                    <button type="button" ng-class="recommendStream ? 'd-btn d-btn-primary d-btn-sm' : 'link-btn'" ng-if="job.phase === 'preview' && job.canStream" ng-disabled="zipTooLarge || !selectedCount || selectedCount >= 65535" ng-click="job.stream()">{{ t('job.streamZip') }}</button>
                     <button type="button" class="d-btn d-btn-primary d-btn-sm" ng-if="job.phase === 'failed'" ng-click="job.retry()">{{ job.streaming ? t('job.restart') : t('job.retry') }}</button>
                     <button type="button" class="d-btn d-btn-secondary d-btn-sm" ng-if="job.phase === 'failed' && job.failures.length && totalFiles.val > job.failures.length" ng-click="job.savePartial()">{{ t('job.save') }}</button>
                     <button type="button" class="link-btn" ng-if="job.phase !== 'committing' && job.phase !== 'picking'" ng-click="job.cancel()">{{ t('job.cancel') }}</button>

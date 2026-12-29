@@ -16,7 +16,7 @@ homeModule.config([
     function ($routeProvider) {
         $routeProvider
             .when('/home', {
-                templateUrl: 'app/home/home.html?v=20261229f',
+                templateUrl: 'app/home/home.html?v=20261229g',
                 controller: [
                 '$scope',
                 '$routeParams',
@@ -133,16 +133,50 @@ homeModule.config([
                         });
                         $scope.selectedCount = count;
                         $scope.selectedBytes = size;
+                        $scope.zipTooLarge = size >= 0xffffffff;
+                        $scope.recommendStream = !!$scope.job.canStream && count < 65535 && !$scope.zipTooLarge &&
+                            (size > $scope.job.budget || size >= 104857600 || $scope.selectionUnknown);
+                    };
+                    function extension(item) {
+                        var name = (item.path || '').split('/').pop();
+                        var dot = name.lastIndexOf('.');
+                        return dot > 0 && dot < name.length - 1 ? name.slice(dot).toLowerCase() : '-';
+                    }
+                    $scope.filterPreview = function() {
+                        var page = $scope.page, query = page.query.trim().toLowerCase();
+                        page.offset = 0;
+                        $scope.matches = $scope.job.items.filter(function(item) {
+                            return (!page.type || page.type === extension(item)) &&
+                                (!query || item.path.toLowerCase().includes(query));
+                        });
+                        if (page.sort === 'size') $scope.matches.sort(function(a, b) {
+                            return Number(!!a.unknown) - Number(!!b.unknown) || (b.size || 0) - (a.size || 0);
+                        });
+                        if (page.sort === 'path') $scope.matches.sort(function(a, b) {
+                            return a.path.localeCompare(b.path);
+                        });
+                    };
+                    $scope.resetPreview = function() {
+                        $scope.page = {offset: 0, size: 50, query: '', type: '', sort: ''};
+                        $scope.filterPreview();
+                    };
+                    $scope.onlyMatches = function() {
+                        if (!$scope.matches.length) return;
+                        $scope.job.items.forEach(function(item) { item.selected = false; });
+                        $scope.selectAll(true);
                     };
                     $scope.selectAll = function(selected) {
-                        $scope.job.items.forEach(function(item) { item.selected = selected; });
+                        $scope.matches.forEach(function(item) { item.selected = selected; });
                         $scope.updateSelection();
                     };
                     $scope.$watchGroup(['job', 'job.phase'], function(values) {
                         var phase = values[1];
                         if (phase === 'preview') {
-                            $scope.page = {offset: 0, size: 50};
+                            $scope.types = Array.from(new Set($scope.job.items.map(extension))).sort();
+                            $scope.resetPreview();
                             $scope.updateSelection();
+                        } else {
+                            $scope.matches = $scope.types = null;
                         }
                         if (phase === 'done' || phase === 'redirect') {
                             // Do not retain query parameters or fragments in local history.
