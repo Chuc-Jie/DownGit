@@ -1,7 +1,6 @@
 /***********************************************************
 * DownGit network route layer                              *
-* Direct connection first; when a file is slow or failing, *
-* the same file is raced through an xget instance.         *
+* Race stalled requests; temporarily prefer the winner.   *
 ***********************************************************/
 
 var downGitNetModule = angular.module('downGitNetModule', [
@@ -34,7 +33,9 @@ downGitNetModule.factory('netRoute', [
             directFails: [],
             directOpenUntil: 0,
             xgetFails: 0,
-            xgetOpenUntil: 0
+            xgetOpenUntil: 0,
+            xgetWins: 0,
+            preferUntil: 0
         };
 
         try {
@@ -61,6 +62,8 @@ downGitNetModule.factory('netRoute', [
             state.xgetBase = normalizeBase(base);
             state.xgetFails = 0;
             state.xgetOpenUntil = 0;
+            state.xgetWins = 0;
+            state.preferUntil = 0;
             try {
                 $window.localStorage.setItem(DEFAULTS.storageKey, state.xgetBase);
             } catch (e) {}
@@ -94,22 +97,36 @@ downGitNetModule.factory('netRoute', [
             var settled = false;
             var xhr = new $window.XMLHttpRequest();
             var startedAt = Date.now();
+            var idleTimer;
+            var loaded = 0;
+
+            // 只限制等待首字节和传输停滞的时间，不限制正常传输的总时长。
+            function watch(ms) {
+                $window.clearTimeout(idleTimer);
+                idleTimer = $window.setTimeout(function () {
+                    finish({ok: false, status: 408, url: url, via: opts.via, ms: Date.now() - startedAt, error: "timeout"});
+                    xhr.abort();
+                }, ms);
+            }
 
             function finish(result) {
                 if (settled) {
                     return;
                 }
                 settled = true;
+                $window.clearTimeout(idleTimer);
                 deferred.resolve(result);
             }
 
             try {
                 xhr.open('GET', url, true);
                 xhr.responseType = opts.responseType || 'arraybuffer';
-                xhr.timeout = opts.timeoutMs || DEFAULTS.timeoutMs;
-                if (opts.onProgress) {
-                    xhr.onprogress = opts.onProgress;
-                }
+                xhr.onprogress = function (event) {
+                    if (settled || event.loaded <= loaded || xhr.status < 200 || xhr.status >= 300) return;
+                    loaded = event.loaded;
+                    watch(opts.stallTimeoutMs || opts.timeoutMs || DEFAULTS.timeoutMs);
+                    opts.onProgress(event);
+                };
                 xhr.onload = function () {
                     var ok = xhr.status >= 200 && xhr.status < 300;
                     finish({
@@ -131,6 +148,7 @@ downGitNetModule.factory('netRoute', [
                 xhr.onabort = function () {
                     finish({ok: false, status: 0, aborted: true, url: url, via: opts.via, ms: Date.now() - startedAt, error: 'aborted'});
                 };
+                watch(opts.timeoutMs || DEFAULTS.timeoutMs);
                 xhr.send();
             } catch (e) {
                 finish({ok: false, status: 0, url: url, via: opts.via, ms: 0, error: (e && e.message) || 'request failed'});
@@ -140,13 +158,9 @@ downGitNetModule.factory('netRoute', [
                 promise: deferred.promise,
                 abort: function () {
                     if (!settled) {
-                        try {
-                            xhr.abort();
-                        } catch (e) {}
+                        xhr.onabort();
+                        try { xhr.abort(); } catch (e) {}
                     }
-                },
-                isSettled: function () {
-                    return settled;
                 }
             };
         }
@@ -205,98 +219,109 @@ downGitNetModule.factory('netRoute', [
             return state.xgetOpenUntil > Date.now();
         }
 
+        // 连续三次由加速线路胜出后短暂优先它，随后重新探测直连。
+        function preferXget() {
+            return state.preferUntil > Date.now() && !xgetCooling();
+        }
+
         function runOnce(url, opts) {
             var deferred = $q.defer();
-            var hedgeUrl = (opts.hedgeUrl !== undefined) ? opts.hedgeUrl : toXget(url);
-            if (opts.hedge === false) {
-                hedgeUrl = null;
-            }
-            var canHedge = !!hedgeUrl && !xgetCooling();
-
-            var primary = xhrGet(url, angular.extend({}, opts, {via: 'direct'}));
-            var secondary = null;
-            var hedgeTimer = null;
+            var signal = opts.signal;
+            var base = state.xgetBase;
+            var proxy = opts.hedgeUrl !== undefined ? opts.hedgeUrl : toXget(url);
+            var dual = !!proxy && opts.hedge !== false && !xgetCooling();
+            var first = dual && preferXget() ? "xget" : "direct";
+            var second = first === "direct" ? "xget" : "direct";
+            var requests = {};
+            var failures = {};
+            var timer = null;
             var done = false;
-            var primaryResult = null;
-            var secondaryResult = null;
 
             function stopTimer() {
-                if (hedgeTimer) {
-                    $window.clearTimeout(hedgeTimer);
-                    hedgeTimer = null;
-                }
+                $window.clearTimeout(timer);
+                timer = null;
             }
 
-            function winner(result) {
-                if (done) {
-                    return;
-                }
+            function finish(result) {
+                if (done) return;
                 done = true;
                 stopTimer();
-                if (!primary.isSettled()) {
-                    primary.abort();
-                }
-                if (secondary && !secondary.isSettled()) {
-                    secondary.abort();
-                }
+                if (signal) signal.removeEventListener("abort", cancel);
+                if (requests.direct) requests.direct.abort();
+                if (requests.xget) requests.xget.abort();
                 deferred.resolve(result);
             }
 
-            function settlePrimary(result) {
-                primaryResult = result;
-                /* 404/403 之类的终态不算"直连坏了"，否则几次打错文件名就会触发跳闸 */
-                if (result.ok || !result.aborted) {
-                    noteDirect(result.ok || isTerminal(result));
+            function cancel() {
+                finish({ok: false, aborted: true, status: 0, url: url, error: "aborted"});
+            }
+
+            function settle(result) {
+                if (done) return;
+                var direct = result.via === "direct";
+                var terminal = isTerminal(result);
+                if (!result.aborted) {
+                    if (direct) noteDirect(result.ok || terminal);
+                    else if (base === state.xgetBase) noteXget(result.ok || terminal);
                 }
-                if (result.ok || isTerminal(result) || !canHedge) {
-                    winner(result);
+                if (result.ok || (direct && terminal) || !dual) {
+                    if (result.ok && dual && base === state.xgetBase) {
+                        if (direct) {
+                            state.xgetWins = 0;
+                            state.preferUntil = 0;
+                        } else if (first === "direct" && ++state.xgetWins >= DEFAULTS.breakerThreshold) {
+                            state.preferUntil = Date.now() + DEFAULTS.breakerCooldownMs;
+                            state.xgetWins = 0;
+                        }
+                    }
+                    finish(result);
                     return;
                 }
-                if (!secondary) {
-                    startHedge();
-                }
-                if (secondaryResult) {
-                    winner(result);
-                }
+                failures[result.via] = result;
+                if (failures.direct && failures.xget) finish(failures.direct);
+                else start(second);
             }
 
-            function settleSecondary(result) {
-                secondaryResult = result;
-                if (result.ok || !result.aborted) {
-                    noteXget(result.ok || isTerminal(result));
-                }
-                if (result.ok) {
-                    winner(result);
-                    return;
-                }
-                if (primaryResult) {
-                    winner(primaryResult);
-                }
+            function start(via) {
+                if (done || requests[via]) return;
+                var target = via === "direct" ? url : proxy;
+                requests[via] = xhrGet(target, angular.extend({}, opts, {
+                    via: via,
+                    onProgress: function (event) {
+                        if (done) return;
+                        stopTimer();
+                        if (opts.onProgress) opts.onProgress(event);
+                    }
+                }));
+                requests[via].promise.then(settle);
             }
 
-            function startHedge() {
-                if (secondary || done) {
-                    return;
-                }
-                secondary = xhrGet(hedgeUrl, angular.extend({}, opts, {via: 'xget'}));
-                secondary.promise.then(settleSecondary);
+            if (signal && signal.aborted) {
+                cancel();
+                return deferred.promise;
             }
-
-            if (canHedge) {
-                if (directBroken()) {
-                    startHedge();
-                } else {
-                    hedgeTimer = $window.setTimeout(startHedge, DEFAULTS.hedgeDelayMs);
-                }
+            if (signal) signal.addEventListener("abort", cancel);
+            var raceNow = dual && directBroken();
+            if (dual && !raceNow) {
+                timer = $window.setTimeout(function () { start(second); }, DEFAULTS.hedgeDelayMs);
             }
-
-            primary.promise.then(settlePrimary);
-
+            start(first);
+            if (raceNow) start(second);
             return deferred.promise;
         }
 
         function get(url, opts) {
-            opts = opts || {};
+            var progress = opts && opts.onProgress;
+            var highest = 0;
+            opts = angular.extend({}, opts || {}, {
+                // 同一文件各路对冲和重试只报告最大已下载量。
+                onProgress: function (event) {
+                    if (progress && event.loaded > highest) {
+                        highest = event.loaded;
+                        progress(event);
+                    }
+                }
+            });
             var rounds = opts.rounds || DEFAULTS.maxRounds;
 
             function attempt(n) {
