@@ -74,6 +74,21 @@ test('preview filters entries; retry keeps successes; partial save is explicit',
         assert.deepEqual(await paths(s.saved[0]), partial ? ['2'] : ['0', '2']);
     }
 });
+test('single file uses transfer length; redirect does not simulate completion', async () => {
+    const gate = Promise.withResolvers();
+    const s = setup(0, (_, opts) => {
+        opts.onProgress({loaded: 4, total: 10, lengthComputable: true});
+        return gate.promise;
+    });
+    const job = s.begin({url: 'https://github.com/a/b/blob/main/file'});
+    await until(job, 'downloading');
+    assert.equal(job.percent, 40);
+    job.cancel(); gate.resolve(success); await tick();
+    const repo = s.begin({url: 'https://github.com/a/b'});
+    assert.equal(repo.phase, 'redirect');
+    assert.equal(s.host.location, 'https://codeload.github.com/a/b/zip/HEAD');
+    assert.equal(s.saved.length, 0);
+});
 test('cancellation stops queue and ignores late results', async () => {
     const gate = Promise.withResolvers();
     let calls = 0;

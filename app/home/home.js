@@ -259,7 +259,7 @@ homeModule.config([
                         var params = parameters();
                         if (!params) return;
                         if ($scope.job && $scope.job.phase === 'failed') $scope.job.cancel();
-                    params.preview = !!preview;
+                        params.preview = !!preview;
                         source = params.url;
                         $scope.downloadedFiles.val = 0;
                         $scope.totalFiles.val = 0;

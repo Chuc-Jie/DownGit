@@ -158,7 +158,9 @@ downGitModule.factory('downGitService', [
                         try {
                             result = await netRoute.get(item.url, {responseType: 'arraybuffer', signal,
                                 onProgress: event => {
-                                    if (!signal.aborted && job.phase === 'downloading') record(item, event.loaded);
+                                    if (signal.aborted || job.phase !== 'downloading') return;
+                                    if (chosen.length === 1 && event.lengthComputable) job.totalBytes = event.total;
+                                    record(item, event.loaded);
                                 }
                             });
                         } catch (error) {

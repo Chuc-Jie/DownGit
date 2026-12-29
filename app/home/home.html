@@ -74,10 +74,10 @@
                     <span class="spinner" ng-if="isProcessing.val" aria-hidden="true"></span>
                     <strong>{{ t('phase.' + job.phase) }}</strong>
                     <span ng-if="job.phase === 'downloading'">{{downloadedFiles.val}} / {{totalFiles.val}} {{ t('progress.files') }}</span>
-                    <span class="progress-pct" ng-if="isProcessing.val && job.phase !== 'listing'">{{job.percent | number:0}}%</span>
+                    <span class="progress-pct" ng-if="job.phase === 'packing' || (job.phase === 'downloading' && job.totalBytes)">{{job.percent | number:0}}%</span>
                 </div>
                 <div ng-if="job.phase === 'downloading' || job.phase === 'packing'">
-                    <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                    <div class="progress-track" ng-if="job.totalBytes || job.phase === 'packing'" role="progressbar" aria-valuemin="0" aria-valuemax="100"
                          ng-attr-aria-label="{{ t('phase.' + job.phase) }}" ng-attr-aria-valuenow="{{job.percent}}">
                         <div class="progress-fill" ng-style="{width: job.percent + '%'}"></div>
                     </div>
