@@ -61,7 +61,7 @@
 
     // Caller owns the empty, seekable stream and must abort it on failure.
     // Only successful adds reopen the sink; a partial entry must never be finalized.
-    host.createZipSink = function (writable) {
+    host.createZipSink = function (writable, signal) {
         const encoder = new TextEncoder();
         const directory = [];
         let offset = 0, directorySize = 0, ready = true;
@@ -98,7 +98,11 @@
         }
         async function finish() {
             begin();
-            for (const entry of directory) await writable.write(entry);
+            for (const entry of directory) {
+                check(signal);
+                await writable.write(entry);
+            }
+            check(signal);
             await writable.write(footer(directory.length, directorySize, offset));
         }
         return {add, finish};
@@ -174,7 +178,7 @@
                 resolve(pack(entries, progress, signal));
             }
             try {
-                worker = new host.Worker('app/core/archive.js?v=20261229e');
+                worker = new host.Worker('app/core/archive.js?v=20261229f');
                 signal.addEventListener('abort', cancel);
                 worker.onerror = fallback;
                 worker.onmessage = ({data}) => {

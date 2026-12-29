@@ -122,6 +122,7 @@ downGitModule.factory('downGitService', [
 
             function refresh() {
                 if (job.phase !== 'preview') return;
+                params.preview = true;
                 excluded = new Set(job.items.filter(item => !item.selected).map(item => item.path));
                 list(true);
             }
@@ -155,12 +156,15 @@ downGitModule.factory('downGitService', [
                         const items = await $window.DownGitUrl.list(info, get);
                         if (signal.aborted) return;
                         if (!items.length) return phase('failed', i18n.t('engine.empty'));
-                        job.items = items.map(item => ({...item, selected: !excluded.has(item.path)}));
+                        job.items = items.map(item => ({...item,
+                            manifestSize: info.kind === 'tree' ? item.size : undefined,
+                            selected: !excluded.has(item.path)}));
                         if (info.kind === 'tree' && job.items.length < 65535 && size(job.items) <= job.budget) {
                             await pool(job.items.filter(item => lfs.candidate(item.size)), inspectPointer);
                             if (signal.aborted) return;
                             if (cacheable && items.length <= 2000 && !job.items.some(item => item.unknown)) {
-                                const snapshot = job.items.map(({path, url, size, pointer}) => ({path, url, size, pointer}));
+                                const snapshot = job.items.map(({path, url, size, pointer, manifestSize}) =>
+                                    ({path, url, size, pointer, manifestSize}));
                                 previews.set(key, {items: snapshot, expires: Date.now() + 30000});
                                 if (previews.size > 8) previews.delete(previews.keys().next().value);
                             }
@@ -185,9 +189,9 @@ downGitModule.factory('downGitService', [
 
             function start() {
                 if (job.phase !== 'preview') return;
-                chosen = job.items.filter(item => item.selected);
-                if (size(chosen) > job.budget || chosen.length >= 65535) return;
-                if (!chosen.length) return;
+                const selected = job.items.filter(item => item.selected);
+                if (!selected.length || selected.length >= 65535 || size(selected) > job.budget) return;
+                chosen = selected;
                 job.totalBytes = size(chosen);
                 progress.totalFiles.val = chosen.length;
                 download(chosen);
@@ -222,10 +226,10 @@ downGitModule.factory('downGitService', [
                 try {
                     const result = await netRoute.get(item.url, {responseType: 'arraybuffer', signal, maxBytes: 1024});
                     if (!result.ok) { item.unknown = true; return; }
+                    if (result.data.byteLength !== item.manifestSize) { item.unknown = true; return; }
                     item.pointer = lfs.parse(result.data);
                     if (item.pointer) item.size = item.pointer.size;
-                    else if (result.data.byteLength <= 1024) item.cached = result.data;
-                    else item.size = result.data.byteLength;
+                    else item.cached = result.data;
                 } catch (error) {
                     item.unknown = true;
                 }
@@ -252,6 +256,9 @@ downGitModule.factory('downGitService', [
                     const raw = item.cached ? {ok: true, data: item.cached} : await netRoute.get(item.url, options);
                     if (raw.oversize) return excess;
                     if (!raw.ok || signal.aborted) return raw;
+                    if (item.manifestSize != null && raw.data.byteLength !== item.manifestSize) {
+                        return {ok: false, reason: 'job.changed'};
+                    }
                     try { item.pointer = lfs.parse(raw.data); }
                     catch (error) { return {ok: false, reason: 'lfs.pointer'}; }
                     resize(item.pointer ? item.pointer.size : raw.data.byteLength);
@@ -368,7 +375,7 @@ downGitModule.factory('downGitService', [
                     if (signal.aborted) return;
                     const code = error.code;
                     const key = ['size', 'hash', 'pointer'].includes(code) ? 'lfs.' + code :
-                        code === 'zipLimit' ? 'job.zipLimit' : code === 'streamNetwork' ? 'job.streamNetwork' : 'job.writeFailed';
+                        code === 'changed' ? 'job.changed' : code === 'zipLimit' ? 'job.zipLimit' : code === 'streamNetwork' ? 'job.streamNetwork' : 'job.writeFailed';
                     phase('failed', i18n.t(key));
                 } finally {
                     stop(); job.active = 0; update();

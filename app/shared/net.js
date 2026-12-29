@@ -129,14 +129,14 @@ downGitNetModule.factory('netRoute', [
                 xhr.open('GET', url, true);
                 xhr.responseType = opts.responseType || 'arraybuffer';
                 xhr.onprogress = function (event) {
-                    if (settled || event.loaded <= loaded || xhr.status < 200 || xhr.status >= 300) return;
+                    if (settled || event.loaded <= loaded || xhr.status !== 200) return;
                     if (tooLarge(event.loaded) || (event.lengthComputable && tooLarge(event.total))) return;
                     loaded = event.loaded;
                     watch(opts.stallTimeoutMs || opts.timeoutMs || DEFAULTS.timeoutMs);
                     opts.onProgress(event);
                 };
                 xhr.onload = function () {
-                    var ok = xhr.status >= 200 && xhr.status < 300;
+                    var ok = xhr.status === 200;
                     if (ok && xhr.response && tooLarge(xhr.response.byteLength)) return;
                     finish({
                         ok: ok,

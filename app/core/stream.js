@@ -54,6 +54,7 @@
                 }
                 length += chunk.length;
             }
+            if (item.manifestSize != null && length !== item.manifestSize) fail('changed');
             if (length > prefix.length) return;
             const small = prefix.subarray(0, length);
             try { pointer = lfs.parse(small); }
@@ -78,7 +79,7 @@
         check(signal);
         const output = await handle.createWritable();
         try {
-            const archive = zip && host.createZipSink(output);
+            const archive = zip && host.createZipSink(output, signal);
             for (const item of items) {
                 check(signal);
                 begin(item);

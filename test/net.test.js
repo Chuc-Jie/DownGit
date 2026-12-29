@@ -147,3 +147,11 @@ test("oversize XHR cancels both routes without retry or breaker penalty", async 
     assert.equal(requests.length, 2);
     assert.ok(requests.every(r => r.aborted));
 });
+test('whole-file requests reject 204 and 206 without reporting progress', async () => {
+    for (const status of [204, 206]) {
+        const {route, requests} = fixture();
+        const pending = route.get(url, {hedge:false, rounds:1, onProgress: () => assert.fail()});
+        requests[0].status = status; requests[0].onprogress({loaded:1});
+        requests[0].load(status); assert.equal((await pending).ok, false);
+    }
+});

@@ -296,3 +296,18 @@ test('oversized directory streams only by user choice; picker cancellation retai
     assert.equal(options.prefix,'dir/'); assert.equal(options.items.length,1);
     assert.equal(s.saved.length,0);
 });
+test('manifest size mismatch cannot be saved as a complete ordinary file', async () => {
+    const s = setup(1, async () => response(Buffer.alloc(2)));
+    const job = s.begin(); await until(job,'failed');
+    assert.equal(job.failures[0].error,'job.changed'); assert.equal(s.saved.length,0);
+});
+test('auto-preview refresh retry lists again and waits for confirmation', async () => {
+    const s = setup(0); let calls = 0;
+    s.api.get = async () => {
+        if (++calls === 2) throw {status:503};
+        return {data:[{type:'file',path:'dir/a',size:calls === 1 ? 700*1024**2 : 1}]};
+    };
+    const job = s.begin(); await until(job,'preview'); job.refresh();
+    await until(job,'failed'); job.retry(); await until(job,'preview');
+    assert.equal(calls,3); assert.equal(s.saved.length,0);
+});

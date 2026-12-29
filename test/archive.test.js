@@ -12,7 +12,9 @@ if (!isMainThread) {
     let terminated = 0;
     global.Worker = class {
         constructor(url) {
-            assert.equal(url, 'app/core/archive.js?v=20261229e');
+            const html = require('node:fs').readFileSync(require.resolve('../index.html'), 'utf8');
+            assert.match(url, /^app\/core\/archive\.js\?v=\w+$/);
+            assert.ok(html.includes(`src="${url}"`));
             this.worker = new Worker(__filename);
             this.worker.on('message', data => this.onmessage({data}));
             this.worker.on('error', error => this.onerror(error));

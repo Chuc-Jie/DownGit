@@ -10,7 +10,7 @@ const url = 'https://raw.githubusercontent.com/o/r/main/file';
 const data = Buffer.alloc(4096, 17);
 const digest = createHash('sha256').update(data).digest('hex');
 const pointer = Buffer.from(`version https://git-lfs.github.com/spec/v1\noid sha256:${digest}\nsize 4096\n`);
-function fixture(t, payload, zip = false) {
+function fixture(t, payload, zip = false, manifestSize) {
     const controller = new AbortController();
     const state = {pos:0, bytes:Buffer.alloc(8192), closed:false, aborted:false};
     t.mock.method(global, 'fetch', async u => {
@@ -26,7 +26,7 @@ function fixture(t, payload, zip = false) {
         async close() { state.closed = true; }
     };
     const run = () => DownGitStream.save({createWritable:async()=>sink}, {
-        zip, prefix:'', signal:controller.signal, items:[{url,path:'file',size:0}],
+        zip, prefix:'', signal:controller.signal, items:[{url,path:'file',size:manifestSize || 0,manifestSize}],
         begin(){}, complete(){}, committing(){}, progress(){}
     });
     return {run, controller, sink, state};
@@ -52,4 +52,15 @@ test('plain direct output preserves the buffered prefix across 1 KiB and reports
         c.enqueue(data.subarray(0,1024)); c.enqueue(data.subarray(1024)); c.close();
     }}),{headers:{'content-length':'4096'}}));
     await run(); assert.ok(state.closed); assert.deepEqual(state.bytes.subarray(0,state.pos),data);
+});
+test('short ordinary response aborts ZIP before commit', async t => {
+    const {run,state} = fixture(t,data,true,4096); t.mock.restoreAll();
+    t.mock.method(global,'fetch',async () => new Response(data.subarray(0,3)));
+    await assert.rejects(run(),{code:'changed'}); assert.ok(state.aborted && !state.closed);
+});
+test('cancellation stops central directory writes immediately', async () => {
+    const controller = new AbortController(); let writes = 0;
+    const zip = createZipSink({seek(){}, write(){ if (++writes === 5) controller.abort(); }},controller.signal);
+    await zip.add('a',[]); await zip.add('b',[]);
+    await assert.rejects(zip.finish(),/cancelled/); assert.equal(writes,5);
 });
