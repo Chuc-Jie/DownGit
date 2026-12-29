@@ -272,3 +272,27 @@ test('1200-file tree: bounded peak, unique paths and full ZIP', async t => {
     assert.ok(names.includes('dir/sub/文件-1199.txt'));
     t.diagnostic(`peak=${peak}, entries=${names.length}, zip=${s.saved[0].blob.size}`);
 });
+test('stream picker is invoked in click turn and dismissing it sends no file requests', async () => {
+    const s = setup(0, async () => { throw Error(); });
+    let name;
+    s.host.ReadableStream = ReadableStream;
+    s.host.showSaveFilePicker = async opts => { name = opts.suggestedName; throw {name:"AbortError"}; };
+    const job = s.begin({url:model,stream:true});
+    assert.equal(name,'face_detection_yunet_2023mar.onnx');
+    await until(job,'cancelled'); assert.equal(s.saved.length,0);
+});
+test('oversized directory streams only by user choice; picker cancellation retains selection', async () => {
+    const s = setup(0);
+    s.api.get = async () => ({data:[{type:'file',path:'dir/huge',size:700*1024**2},{type:'file',path:'dir/x',size:1}]});
+    s.host.ReadableStream = ReadableStream;
+    let picks = 0;
+    s.host.showSaveFilePicker = async () => { if (++picks === 1) throw {name:'AbortError'}; return {}; };
+    let options;
+    s.host.DownGitStream = {save: async (_, opts) => { options = opts; opts.committing(); }};
+    const job = s.begin(); await until(job,'preview'); assert.equal(picks,0);
+    job.items[1].selected = false; await job.stream();
+    assert.equal(job.phase,'preview'); await job.stream();
+    assert.equal(job.phase,'done'); assert.equal(options.zip,true);
+    assert.equal(options.prefix,'dir/'); assert.equal(options.items.length,1);
+    assert.equal(s.saved.length,0);
+});

@@ -55,6 +55,7 @@
                     <span class="hint-sep" aria-hidden="true">·</span>
                     <button type="button" class="link-btn" ng-disabled="locked()" ng-click="useExample()">{{ t('form.example') }}</button>
                     <button type="button" class="link-btn preview-btn" ng-if="canPreview" ng-disabled="locked()" ng-click="download(true)">{{ t('job.preview') }}</button>
+                    <button type="button" class="link-btn" ng-if="canStreamFile" ng-disabled="locked()" ng-click="download(false, true)">{{ t('job.streamFile') }}</button>
                 </p>
 
                 <div class="actions">
@@ -123,9 +124,10 @@
                 </div>
                 <div class="job-actions" ng-if="isProcessing.val || job.phase === 'preview' || job.phase === 'failed'">
                     <button type="button" class="d-btn d-btn-primary d-btn-sm" ng-if="job.phase === 'preview'" ng-click="job.start()" ng-disabled="!selectedCount || selectedCount >= 65535 || selectedBytes > job.budget">{{ t('job.start') }}</button>
-                    <button type="button" class="d-btn d-btn-primary d-btn-sm" ng-if="job.phase === 'failed'" ng-click="job.retry()">{{ t('job.retry') }}</button>
+                    <button type="button" class="link-btn" ng-if="job.phase === 'preview' && job.canStream" ng-disabled="!selectedCount || selectedCount >= 65535" ng-click="job.stream()">{{ t('job.streamZip') }}</button>
+                    <button type="button" class="d-btn d-btn-primary d-btn-sm" ng-if="job.phase === 'failed'" ng-click="job.retry()">{{ job.streaming ? t('job.restart') : t('job.retry') }}</button>
                     <button type="button" class="d-btn d-btn-secondary d-btn-sm" ng-if="job.phase === 'failed' && job.failures.length && totalFiles.val > job.failures.length" ng-click="job.savePartial()">{{ t('job.save') }}</button>
-                    <button type="button" class="link-btn" ng-click="job.cancel()">{{ t('job.cancel') }}</button>
+                    <button type="button" class="link-btn" ng-if="job.phase !== 'committing' && job.phase !== 'picking'" ng-click="job.cancel()">{{ t('job.cancel') }}</button>
                 </div>
             </section>
 

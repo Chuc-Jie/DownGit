@@ -64,7 +64,8 @@ downGitModule.factory('downGitService', [
                 budget: transfer.budget($window.navigator && $window.navigator.deviceMemory),
                 speed: 0, eta: null, active: 0, current: "",
                 items: [], failures: [], bytes: 0, totalBytes: 0, percent: 0, error: '',
-                cancel, start, retry, refresh, savePartial: () => {
+                canStream: typeof $window.showSaveFilePicker === 'function' && !!$window.ReadableStream,
+                cancel, start, retry, refresh, stream, savePartial: () => {
                     if (job.phase === 'failed' && files.size) save();
                 }
             };
@@ -89,12 +90,12 @@ downGitModule.factory('downGitService', [
             function phase(value, error) {
                 job.phase = value;
                 job.error = error || '';
-                busy.val = ['listing', 'downloading', 'packing'].includes(value);
+                busy.val = ['listing', 'downloading', 'packing', 'picking', 'committing'].includes(value);
                 update();
             }
 
             function cancel() {
-                if (['done', 'redirect', 'cancelled'].includes(job.phase)) return;
+                if (['done', 'redirect', 'cancelled', 'committing'].includes(job.phase)) return;
                 controller.abort();
                 files.clear();
                 phase('cancelled');
@@ -135,6 +136,13 @@ downGitModule.factory('downGitService', [
                         $window.location = info.codeloadUrl;
                         phase('redirect');
                         return;
+                    }
+                    if (params.stream && info.kind === 'blob' && job.canStream) {
+                        // Open synchronously inside the click, before any network work.
+                        job.items = [{path: info.name, url: info.raw + (info.ref + '/' + info.path)
+                            .split('/').map(encodeURIComponent).join('/'), size: 0, selected: true}];
+                        phase('preview');
+                        return stream();
                     }
                     const key = JSON.stringify([info.api, info.ref, info.path]);
                     const cacheable = params.preview && info.kind === 'tree';
@@ -187,6 +195,7 @@ downGitModule.factory('downGitService', [
 
             function retry() {
                 if (job.phase !== 'failed') return;
+                if (job.streaming) return stream();
                 if (!chosen) return list(true);
                 const missing = chosen.filter(item => !files.has(item));
                 if (missing.length) download(missing);
@@ -295,20 +304,84 @@ downGitModule.factory('downGitService', [
                 else save();
             }
 
+            function outputSpec() {
+                const custom = clean(params.fileName);
+                const directory = info.kind === 'tree';
+                const base = clean(info.name) || 'download';
+                let name = custom || base;
+                const zip = directory || /\.zip$/i.test(custom);
+                if (zip) {
+                    if (!/\.zip$/i.test(name)) name += '.zip';
+                } else {
+                    const dot = base.lastIndexOf('.');
+                    if (name.lastIndexOf('.') <= 0 && dot > 0) name += base.slice(dot);
+                }
+                const root = params.rootDirectory;
+                const folder = !root || root === 'true' ? base : clean(root);
+                const prefix = directory && root !== 'false' && folder ? folder + '/' : '';
+                return {name, zip, prefix};
+            }
+
+            async function stream() {
+                if (!['preview', 'failed'].includes(job.phase) || !job.canStream) return;
+                const preview = job.phase === 'preview' && info.kind === 'tree';
+                const selected = preview ? job.items.filter(item => item.selected) : (chosen || job.items);
+                if (!selected.length || selected.length >= 65535) return;
+                const spec = outputSpec();
+                if (spec.zip && size(selected) >= 0xffffffff) {
+                    phase(preview ? 'preview' : 'failed', i18n.t('job.zipLimit'));
+                    return;
+                }
+                phase('picking');
+                let handle;
+                try {
+                    handle = await $window.showSaveFilePicker({suggestedName: spec.name});
+                } catch (error) {
+                    if (signal.aborted) return;
+                    if (preview) phase('preview', error.name === 'AbortError' ? '' : i18n.t('job.writeFailed'));
+                    else if (error.name === 'AbortError') cancel();
+                    else { job.streaming = true; phase('failed', i18n.t('job.writeFailed')); }
+                    return;
+                }
+                if (signal.aborted) return;
+                chosen = selected;
+                files.clear(); loaded.clear();
+                job.streaming = true; job.failures = [];
+                job.limit = 1; job.bytes = job.percent = 0; job.totalBytes = size(chosen);
+                progress.totalFiles.val = chosen.length; progress.downloadedFiles.val = 0;
+                phase('downloading');
+                const stop = transfer.meter(job, update);
+                try {
+                    await $window.DownGitStream.save(handle, {
+                        ...spec, signal, items: chosen,
+                        begin(item) { job.current = item.path; job.active = 1; update(); },
+                        progress(item, count, expected) {
+                            job.totalBytes += expected - item.size;
+                            item.size = expected;
+                            record(item, count);
+                        },
+                        complete() { progress.downloadedFiles.val++; },
+                        committing() { phase('committing'); }
+                    });
+                    job.percent = 100; phase('done');
+                } catch (error) {
+                    if (signal.aborted) return;
+                    const code = error.code;
+                    const key = ['size', 'hash', 'pointer'].includes(code) ? 'lfs.' + code :
+                        code === 'zipLimit' ? 'job.zipLimit' : code === 'streamNetwork' ? 'job.streamNetwork' : 'job.writeFailed';
+                    phase('failed', i18n.t(key));
+                } finally {
+                    stop(); job.active = 0; update();
+                }
+            }
+
             async function save() {
                 phase('packing');
                 job.percent = 0;
                 try {
-                    const custom = clean(params.fileName);
-                    const directory = info.kind === 'tree';
-                    const base = clean(info.name) || 'download';
-                    let name = custom || base;
+                    const {name, zip, prefix} = outputSpec();
                     let blob;
-                    if (directory || /\.zip$/i.test(custom)) {
-                        if (!/\.zip$/i.test(name)) name += '.zip';
-                        const root = params.rootDirectory;
-                        const folder = !root || root === 'true' ? base : clean(root);
-                        const prefix = directory && root !== 'false' && folder ? folder + '/' : '';
+                    if (zip) {
                         const entries = chosen.filter(item => files.has(item)).map(item => ({
                             path: prefix + item.path, data: files.get(item)
                         }));
@@ -316,8 +389,6 @@ downGitModule.factory('downGitService', [
                             if (!signal.aborted) { job.percent = percent; update(); }
                         });
                     } else {
-                        const dot = base.lastIndexOf('.');
-                        if (name.lastIndexOf('.') <= 0 && dot > 0) name += base.slice(dot);
                         blob = new Blob([files.get(chosen[0])], {type: guessMime(name)});
                     }
                     if (signal.aborted) return;

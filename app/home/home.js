@@ -16,7 +16,7 @@ homeModule.config([
     function ($routeProvider) {
         $routeProvider
             .when('/home', {
-                templateUrl: 'app/home/home.html?v=20261229d',
+                templateUrl: 'app/home/home.html?v=20261229e',
                 controller: [
                 '$scope',
                 '$routeParams',
@@ -107,6 +107,8 @@ homeModule.config([
                         $scope.copied = false;
                         var info = parse($scope.url);
                         $scope.canPreview = info && info.kind === 'tree';
+                        $scope.canStreamFile = info && info.kind === 'blob' &&
+                            typeof $window.showSaveFilePicker === 'function' && !!$window.ReadableStream;
                     });
 
                     $scope.formatDuration = function(seconds) {
@@ -260,12 +262,13 @@ homeModule.config([
                         }).join('&');
                     };
 
-                    $scope.download = function(preview) {
+                    $scope.download = function(preview, stream) {
                         if ($scope.locked() || !$scope.url) return;
                         var params = parameters();
                         if (!params) return;
                         if ($scope.job && $scope.job.phase === 'failed') $scope.job.cancel();
                         params.preview = !!preview;
+                        if (stream) params.stream = true;
                         source = params.url;
                         $scope.downloadedFiles.val = 0;
                         $scope.totalFiles.val = 0;
