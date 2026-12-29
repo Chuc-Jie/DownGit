@@ -16,7 +16,7 @@ homeModule.config([
     function ($routeProvider) {
         $routeProvider
             .when('/home', {
-                templateUrl: 'app/home/home.html?v=20261211a',
+                templateUrl: 'app/home/home.html?v=20261229a',
                 controller: [
                 '$scope',
                 '$routeParams',
@@ -59,48 +59,99 @@ homeModule.config([
                         $window.open($scope.repoUrl, '_blank', 'noopener');
                     };
 
-                    var templateUrl = "https?://github.com/.+/.+";
-                    var downloadUrlInfix = "#/home?url=";
-                    /* 分享链接跟着部署地址走：GitHub Pages 项目站是 /<repo>/ 子路径，
-                       本地预览是 /，写死域名会让分享链接跳到别人的站点。 */
-                    var siteBase = window.location.origin + window.location.pathname;
-                    var downloadUrlPrefix = siteBase + downloadUrlInfix;
+                    var base = $window.location.origin + $window.location.pathname + '#/home?';
+                    var historyKey = 'downgit.recent';
+                    var source;
+                    var root = typeof $routeParams.rootDirectory === 'string' ? $routeParams.rootDirectory : '';
+                    $scope.options = {
+                        fileName: typeof $routeParams.fileName === 'string' ? $routeParams.fileName : '',
+                        keepRoot: root !== 'false',
+                        rootName: root === 'true' || root === 'false' ? '' : root
+                    };
 
-                    if ($routeParams.url) {
-                        $scope.url = $routeParams.url;
+                    function parse(url) {
+                        try { return typeof url === 'string' && $window.DownGitUrl.parse(url); }
+                        catch (e) { return null; }
                     }
 
-                    if ($scope.url.match(templateUrl)) {
-                        var parameter = {
-                            url: $routeParams.url,
-                            fileName: $routeParams.fileName,
-                            rootDirectory: $routeParams.rootDirectory
-                        };
-                        var progress = {
-                            isProcessing: $scope.isProcessing,
-                            downloadedFiles: $scope.downloadedFiles,
-                            totalFiles: $scope.totalFiles,
-                            fallback: $scope.fallbackUrl
-                        };
-                        downGitService.downloadZippedFiles(parameter, progress, toastr);
-
-                    } else if ($scope.url != "") {
-                        toastr.warning(i18n.t('toast.invalidUrl'), {iconClass: 'toast-down'});
+                    function parameters() {
+                        if (!parse($scope.url)) {
+                            toastr.warning(i18n.t('toast.invalidUrl'), {iconClass: 'toast-down'});
+                            return;
+                        }
+                        var opts = $scope.options;
+                        var params = {url: $scope.url.trim()};
+                        if (opts.fileName) params.fileName = opts.fileName;
+                        if (!opts.keepRoot) params.rootDirectory = 'false';
+                        else if (opts.rootName) params.rootDirectory = opts.rootName;
+                        return params;
                     }
+
+                    $scope.recent = [];
+                    try {
+                        var saved = JSON.parse($window.localStorage.getItem(historyKey));
+                        if (Array.isArray(saved)) $scope.recent = saved.filter(parse).slice(0, 5);
+                    } catch (e) { /* Private browsing or invalid storage. */ }
+
+                    function remember(list) {
+                        $scope.recent = list;
+                        try {
+                            if (list.length) $window.localStorage.setItem(historyKey, JSON.stringify(list));
+                            else $window.localStorage.removeItem(historyKey);
+                        } catch (e) { /* Keep session history only. */ }
+                    }
+                    $scope.clearRecent = function() { remember([]); };
+                    $scope.useRecent = function(url) { $scope.url = url; };
+                    $scope.$watchGroup(['url', 'options.fileName', 'options.keepRoot', 'options.rootName'], function() {
+                        $scope.downUrl = '';
+                        $scope.copied = false;
+                        var info = parse($scope.url);
+                        $scope.canPreview = info && info.kind === 'tree';
+                    });
+
+                    $scope.formatSize = function(bytes) {
+                        if (typeof bytes !== 'number') return '—';
+                        var units = ['B', 'KiB', 'MiB', 'GiB'];
+                        var n = 0;
+                        while (bytes >= 1024 && n < units.length - 1) { bytes /= 1024; n++; }
+                        return Number(bytes.toFixed(1)) + ' ' + units[n];
+                    };
+                    $scope.updateSelection = function() {
+                        var count = 0, size = 0;
+                        $scope.job.items.forEach(function(item) {
+                            if (!item.selected) return;
+                            count++;
+                            size += item.size || 0;
+                        });
+                        $scope.selectedCount = count;
+                        $scope.selectedBytes = size;
+                    };
+                    $scope.selectAll = function(selected) {
+                        $scope.job.items.forEach(function(item) { item.selected = selected; });
+                        $scope.updateSelection();
+                    };
+                    $scope.$watchGroup(['job', 'job.phase'], function(values) {
+                        var phase = values[1];
+                        if (phase === 'preview') {
+                            $scope.page = {offset: 0, size: 50};
+                            $scope.updateSelection();
+                        }
+                        if (phase === 'done' || phase === 'redirect') {
+                            // Do not retain query parameters or fragments in local history.
+                            var url = new URL(source);
+                            var path = url.origin + url.pathname;
+                            remember([path].concat($scope.recent.filter(function(x) { return x !== path; })).slice(0, 5));
+                        }
+                    });
+                    $scope.$on('$destroy', function() {
+                        if ($scope.job) $scope.job.cancel();
+                    });
 
                     /* 只有加速通道那个输入框不在表单里，回车直接保存；主输入框靠表单提交。 */
                     $scope.saveXgetOnEnter = function(keyEvent) {
                         if (keyEvent.which == 13) {
                             $scope.saveXgetBase();
                         }
-                    };
-
-                    $scope.progressPercent = function() {
-                        var total = $scope.totalFiles.val;
-                        if (!total) {
-                            return 0;
-                        }
-                        return Math.min(100, Math.round($scope.downloadedFiles.val * 100 / total));
                     };
 
                     $scope.clearUrl = function() {
@@ -116,7 +167,7 @@ homeModule.config([
                         if (navigator.clipboard && navigator.clipboard.readText) {
                             navigator.clipboard.readText().then(function(text) {
                                 $timeout(function() {
-                                    $scope.url = (text || "").trim();
+                                    if (!$scope.locked()) $scope.url = (text || "").trim();
                                 });
                             }, function() {
                                 toastr.info(i18n.t('toast.clipboardBlocked'), {iconClass: 'toast-down'});
@@ -185,48 +236,46 @@ homeModule.config([
                         }
                     };
 
-                    $scope.createDownLink = function() {
-                        $scope.downUrl="";
-
-                        if (!$scope.url) {
-                            return;
-                        }
-
-                        if ($scope.url.match(templateUrl)) {
-                            $scope.downUrl = downloadUrlPrefix + $scope.url;
-                        } else {
-                            toastr.warning(i18n.t('toast.invalidUrl'), {iconClass: 'toast-down'});
-                        }
+                    $scope.copyFailures = function() {
+                        copyText($scope.job.failures.map(function(f) { return f.path; }).join('\n')).then(function() {
+                            toastr.info(i18n.t('result.copied'));
+                        }, function() { toastr.info(i18n.t('toast.copyFailed')); });
+                    };
+                    $scope.locked = function() {
+                        return $scope.isProcessing.val || !!($scope.job && $scope.job.phase === 'preview');
                     };
 
-                    /* 以前这里改成 #/home?url=…，ngRoute 会重建整个视图：卡片入场动画重播、
-                       输入框失焦、滚动条忽隐忽现，观感就是"整页跳一下"。现在直接起下载，
-                       页面保持原样，只有结果面板平滑展开。分享链接仍由上面的按钮生成。 */
-                    $scope.download = function() {
-                        if ($scope.isProcessing.val) {
-                            return;
-                        }
-                        if (!$scope.url) {
-                            return;
-                        }
-                        if (!$scope.url.match(templateUrl)) {
-                            toastr.warning(i18n.t('toast.invalidUrl'), {iconClass: 'toast-down'});
-                            return;
-                        }
+                    $scope.createDownLink = function() {
+                        $scope.downUrl = '';
+                        var params = parameters();
+                        if (!params) return;
+                        $scope.downUrl = base + Object.keys(params).map(function(key) {
+                            return key + '=' + encodeURIComponent(params[key]);
+                        }).join('&');
+                    };
 
+                    $scope.download = function(preview) {
+                        if ($scope.locked() || !$scope.url) return;
+                        var params = parameters();
+                        if (!params) return;
+                        if ($scope.job && $scope.job.phase === 'failed') $scope.job.cancel();
+                    params.preview = !!preview;
+                        source = params.url;
                         $scope.downloadedFiles.val = 0;
                         $scope.totalFiles.val = 0;
-                        $scope.fallbackUrl.val = "";
-
-                        downGitService.downloadZippedFiles({
-                            url: $scope.url
-                        }, {
+                        $scope.fallbackUrl.val = '';
+                        $scope.job = downGitService.downloadZippedFiles(params, {
                             isProcessing: $scope.isProcessing,
                             downloadedFiles: $scope.downloadedFiles,
                             totalFiles: $scope.totalFiles,
                             fallback: $scope.fallbackUrl
                         }, toastr);
                     };
+
+                    if ($routeParams.url) {
+                        $scope.url = $routeParams.url;
+                        $scope.download();
+                    }
 
                 }],
             });

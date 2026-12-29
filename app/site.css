@@ -1185,3 +1185,18 @@ a:hover {
     }
 }
 
+
+/* Download controls and bounded preview list */
+.link-btn:disabled { opacity: .5; cursor: not-allowed; }
+.preview-btn { margin-inline-start: 10px; }
+.job, .job-history { font-size: 13px; color: var(--text-soft); overflow-wrap: anywhere; }
+.job-actions, .job .progress-head { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.job-actions { margin: 12px 0 2px; }
+.job-list { max-height: 210px; overflow: auto; margin: 10px 0; padding: 0; list-style: none; }
+.job-list label, .job-list li { padding: 7px 0; margin: 0; border-top: 1px solid var(--border); }
+.job-list label { display: flex; align-items: baseline; gap: 8px; cursor: pointer; font-weight: 400; }
+.job-list small { margin-inline-start: auto; white-space: nowrap; color: var(--muted); }
+.job-warning { margin: 10px 0; color: var(--warning); }
+.job-options, .job-history { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.job-options label { margin: 8px 0; font-size: 13px; color: var(--text-soft); }
+.job-history > button { display: block; max-width: 100%; padding: 5px 0; text-align: start; overflow-wrap: anywhere; }

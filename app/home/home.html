@@ -40,24 +40,25 @@
                     <span class="input-icon" aria-hidden="true">
                         <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
                     </span>
-                    <input id="repoUrl" name="url" type="url" class="text-input" ng-model="url"
+                    <input id="repoUrl" name="url" type="text" inputmode="url" class="text-input" ng-model="url" ng-disabled="locked()"
                            autocomplete="off" autocapitalize="off" spellcheck="false"
                            placeholder="https://github.com/owner/repo/tree/main/path"
                            ng-attr-aria-label="{{ t('form.inputAria') }}">
-                    <button type="button" class="input-action" ng-if="url" ng-click="clearUrl()" ng-attr-aria-label="{{ t('form.clear') }}">
+                    <button type="button" class="input-action" ng-if="url" ng-disabled="locked()" ng-click="clearUrl()" ng-attr-aria-label="{{ t('form.clear') }}">
                         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
                     </button>
                     <span class="input-divider" ng-if="url" aria-hidden="true"></span>
-                    <button type="button" class="input-action input-action-text" ng-click="pasteUrl()">{{ t('form.paste') }}</button>
+                    <button type="button" class="input-action input-action-text" ng-disabled="locked()" ng-click="pasteUrl()">{{ t('form.paste') }}</button>
                 </div>
                 <p class="input-hint">
                     <span ng-bind-html="tHtml('form.hint')"></span>
                     <span class="hint-sep" aria-hidden="true">·</span>
-                    <button type="button" class="link-btn" ng-click="useExample()">{{ t('form.example') }}</button>
+                    <button type="button" class="link-btn" ng-disabled="locked()" ng-click="useExample()">{{ t('form.example') }}</button>
+                    <button type="button" class="link-btn preview-btn" ng-if="canPreview" ng-disabled="locked()" ng-click="download(true)">{{ t('job.preview') }}</button>
                 </p>
 
                 <div class="actions">
-                    <button type="submit" class="d-btn d-btn-primary" ng-disabled="isProcessing.val">
+                    <button type="submit" class="d-btn d-btn-primary" ng-disabled="locked()">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
                         {{ t('form.submit') }}
                     </button>
@@ -68,16 +69,52 @@
                 </div>
             </form>
 
-            <section class="progress-panel panel" ng-class="{ 'is-shown': isProcessing.val }" aria-live="polite">
-                <div class="progress-head">
-                    <span class="spinner" aria-hidden="true"></span>
-                    <span class="progress-text" ng-if="totalFiles.val">{{ t('progress.downloading') }} <strong>{{downloadedFiles.val}}</strong> / {{totalFiles.val}} {{ t('progress.files') }}</span>
-                    <span class="progress-text" ng-if="!totalFiles.val">{{ t('progress.reading') }}</span>
-                    <span class="progress-pct">{{progressPercent()}}%</span>
+            <section class="progress-panel job" ng-if="job">
+                <div class="progress-head" role="status">
+                    <span class="spinner" ng-if="isProcessing.val" aria-hidden="true"></span>
+                    <strong>{{ t('phase.' + job.phase) }}</strong>
+                    <span ng-if="job.phase === 'downloading'">{{downloadedFiles.val}} / {{totalFiles.val}} {{ t('progress.files') }}</span>
+                    <span class="progress-pct" ng-if="isProcessing.val && job.phase !== 'listing'">{{job.percent | number:0}}%</span>
                 </div>
-                <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"
-                     ng-attr-aria-valuenow="{{progressPercent()}}">
-                    <div class="progress-fill" ng-style="{width: progressPercent() + '%'}"></div>
+                <div ng-if="job.phase === 'downloading' || job.phase === 'packing'">
+                    <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                         ng-attr-aria-label="{{ t('phase.' + job.phase) }}" ng-attr-aria-valuenow="{{job.percent}}">
+                        <div class="progress-fill" ng-style="{width: job.percent + '%'}"></div>
+                    </div>
+                    <p class="hint" ng-if="job.phase === 'downloading'">{{formatSize(job.bytes)}}<span ng-if="job.totalBytes"> / {{formatSize(job.totalBytes)}}</span></p>
+                </div>
+                <div ng-if="job.phase === 'preview'">
+                    <div class="job-actions">
+                        <button type="button" class="link-btn" ng-click="selectAll(true)">{{ t('job.all') }}</button>
+                        <button type="button" class="link-btn" ng-click="selectAll(false)">{{ t('job.none') }}</button>
+                        <span>{{selectedCount}} / {{job.items.length}} · {{formatSize(selectedBytes)}}</span>
+                    </div>
+                    <div class="job-list">
+                        <label ng-repeat="item in job.items | limitTo:page.size:page.offset track by item.path">
+                            <input type="checkbox" ng-model="item.selected" ng-change="updateSelection()">
+                            <span>{{item.path}}</span><small>{{formatSize(item.size)}}</small>
+                        </label>
+                    </div>
+                    <div class="job-actions" ng-if="job.items.length > page.size">
+                        <button type="button" class="link-btn" ng-click="page.offset = page.offset - page.size" ng-disabled="!page.offset">{{ t('job.prev') }}</button>
+                        <span>{{page.offset / page.size + 1}}</span>
+                        <button type="button" class="link-btn" ng-click="page.offset = page.offset + page.size" ng-disabled="page.offset + page.size >= job.items.length">{{ t('job.next') }}</button>
+                    </div>
+                    <p class="job-warning" ng-if="selectedBytes >= 104857600">{{ t('job.large') }}</p>
+                </div>
+                <p class="job-warning" ng-if="job.error" role="alert">{{job.error}}</p>
+                <div ng-if="job.failures.length && (job.phase === 'failed' || job.phase === 'done')">
+                    <p class="job-warning">{{ t('job.failures') }}: {{job.failures.length}}</p>
+                    <ul class="job-list">
+                        <li ng-repeat="file in job.failures track by $index">{{file.path}} · {{file.status || file.error}}</li>
+                    </ul>
+                    <button type="button" class="link-btn" ng-click="copyFailures()">{{ t('job.copy') }}</button>
+                </div>
+                <div class="job-actions" ng-if="isProcessing.val || job.phase === 'preview' || job.phase === 'failed'">
+                    <button type="button" class="d-btn d-btn-primary d-btn-sm" ng-if="job.phase === 'preview'" ng-click="job.start()" ng-disabled="!selectedCount">{{ t('job.start') }}</button>
+                    <button type="button" class="d-btn d-btn-primary d-btn-sm" ng-if="job.phase === 'failed'" ng-click="job.retry()">{{ t('job.retry') }}</button>
+                    <button type="button" class="d-btn d-btn-secondary d-btn-sm" ng-if="job.phase === 'failed' && job.failures.length && totalFiles.val > job.failures.length" ng-click="job.savePartial()">{{ t('job.save') }}</button>
+                    <button type="button" class="link-btn" ng-click="job.cancel()">{{ t('job.cancel') }}</button>
                 </div>
             </section>
 
@@ -114,6 +151,24 @@
                     </span>
                 </summary>
                 <div class="advanced-body">
+                    <fieldset class="job-options" ng-disabled="locked()">
+                        <label for="fileName">{{ t('job.name') }}</label>
+                        <div class="input-shell input-shell-sm">
+                            <input type="text" id="fileName" class="text-input" ng-model="options.fileName" placeholder="{{ t('job.nameHint') }}">
+                        </div>
+                        <label><input type="checkbox" ng-model="options.keepRoot"> {{ t('job.keep') }}</label>
+                        <div class="input-shell input-shell-sm" ng-if="options.keepRoot">
+                            <input type="text" class="text-input" ng-model="options.rootName" placeholder="{{ t('job.root') }}" ng-attr-aria-label="{{ t('job.root') }}">
+                        </div>
+                        <p class="hint">{{ t('job.hint') }}</p>
+                    </fieldset>
+                    <div class="job-history" ng-if="recent.length">
+                        <div class="job-actions">
+                            <strong>{{ t('job.history') }}</strong>
+                            <button type="button" class="link-btn" ng-click="clearRecent()">{{ t('job.clear') }}</button>
+                        </div>
+                        <button class="link-btn" ng-repeat="url in recent track by $index" type="button" ng-click="useRecent(url)" ng-disabled="locked()">{{url}}</button>
+                    </div>
                     <div class="advanced-row">
                         <div class="input-shell input-shell-sm">
                             <span class="input-prefix">xget</span>
