@@ -56,12 +56,12 @@ https://chuc-jie.github.io/DownGit/#/home?url=<链接>&fileName=<文件名>&root
 
 本仓库基于 [MinhasKamal/DownGit](https://github.com/MinhasKamal/DownGit)（MIT），为国内网络与日常使用做了下面这些改动：
 
-- **依赖全部本地化**：bootstrap / jQuery / AngularJS / JSZip 放进 `lib/`，不再依赖已停服的 `cdn.rawgit.com`、国内常连不上的 `ajax.googleapis.com` 与 `cdn.jsdelivr.net`。
+- **依赖本地化**：AngularJS、Bootstrap CSS、FileSaver、js-sha256 等均从 `lib/` 加载，不依赖第三方脚本 CDN。JSZip 仅用于测试解包。
 - **整仓下载改打 codeload**：`github.com/<o>/<r>/archive/<ref>.zip` → `codeload.github.com/<o>/<r>/zip/<ref>`（链接里没写分支时用 `zip/HEAD` 让 GitHub 自己解析默认分支）。codeload 不允许跨域读取，所以整仓仍是浏览器直接跳转下载；如果直连不通，页面会给出一条加速通道链接。
 - **按资源调度**：单文件直取 Raw；目录复用首次 Contents 清单，对子目录用递归 Trees，截断时回退，不能确认完整则提示。最多同时处理 6 个文件，每个文件最多直连与加速两路。
 - **Git LFS**：单文件和目录支持标准 Git LFS v1 指针。预览会探测典型大小的小文件，识别后标出 LFS 和对象大小。GitHub Media 直连获取的对象必须通过长度与 SHA-256 验证（需 HTTPS 或 localhost），失败可重试。整仓跳转不适用。
-- **单文件直出**：只选一个文件时不再套一层 ZIP，直接保存原文件（文件名取自原路径，MIME 按扩展名推断）；只有 `fileName` 显式以 `.zip` 结尾才走打包。
-- **传输与打包**：进度面板显示估算速度、剩余时间和活动文件。临时故障时并发降低，连续成功后恢复。ZIP32 STORE 分块计算 CRC，不压缩、不流式写盘。最多 65,534 个文件，内存模式单次文件总量上限 512 MiB（浏览器报告设备内存不超过 4 GiB 时为 256 MiB）。单文件也受限；过大目录请分批勾选，整仓跳转除外。
+- **单文件直出**：输入单文件链接时不再套一层 ZIP，直接保存原文件（文件名取自原路径，MIME 按扩展名推断）；只有 `fileName` 显式以 `.zip` 结尾才走打包。目录即使只勾选一项也保存为 ZIP。
+- **传输与打包**：进度面板显示估算速度、剩余时间和活动文件。临时故障时并发降低，连续成功后恢复。ZIP32 STORE 分块计算 CRC，不压缩；内存模式组装完成后保存。最多 65,534 个文件，内存模式单次文件总量上限 512 MiB（浏览器报告设备内存不超过 4 GiB 时为 256 MiB）。单文件也受限；过大目录请分批勾选，整仓跳转除外。
 - **流式保存**：支持 `showSaveFilePicker` 的 HTTPS / localhost 浏览器可在单文件链接下选择「流式保存（直连）」；目录先预览再点「流式保存 ZIP（直连）」。不受内存模式容量限制，目录 ZIP 含元数据必须小于 4 GiB，最多 65,534 项。仅直连，失败需从头重试。没有该按钮时请使用内存模式或分批下载。
 - **加速通道可配置**：默认 `https://xget.xi-xu.me`，可在「高级设置 → 加速通道」换成自建实例并存进 localStorage；**保存空值 = 只用直连**。默认值在 `app/shared/net.js` 的 `netRouteDefaults.xgetBase`。
 - **界面重排**：左侧标题、右侧表单的双栏布局，窄屏退回单列。
@@ -116,6 +116,7 @@ node bench/serve.mjs .. 8898       # 模拟 Pages 子路径：http://127.0.0.1:8
 | [docs/07-P1-目录请求.md](docs/07-P1-目录请求.md) | 预览缓存及限流处理 |
 | [docs/08-P2-大目录与进度.md](docs/08-P2-大目录与进度.md) | 任务预算、进度估算和大目录压力测试 |
 | [docs/09-P3-流式保存.md](docs/09-P3-流式保存.md) | 浏览器兼容性、增量校验和磁盘验收 |
+| [docs/10-发布前审查.md](docs/10-发布前审查.md) | 候选版本更新日志、回归证据、人工验收与回退方案 |
 
 ### License
 
