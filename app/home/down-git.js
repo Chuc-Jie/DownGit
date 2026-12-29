@@ -12,170 +12,9 @@ downGitModule.factory('downGitService', [
     '$http',
     '$q',
     '$window',
-    '$timeout',
-    'netRoute',
-    'i18n',
-
-    function ($http, $q, $window, $timeout, netRoute, i18n) {
-        var repoInfo = {};
-
-        var parseInfo = function(parameters) {
-            var repoPath = new URL(parameters.url).pathname;
-            var splitPath = repoPath.split("/");
-            var info = {};
-
-            info.author = splitPath[1];
-            info.repository = splitPath[2];
-            info.branch = splitPath[4];
-
-            info.rootName = splitPath[splitPath.length-1];
-            if(!!splitPath[4]){
-                info.resPath = repoPath.substring(
-                    repoPath.indexOf(splitPath[4])+splitPath[4].length+1
-                );
-            }
-            info.urlPrefix = "https://api.github.com/repos/"+
-                info.author+"/"+info.repository+"/contents/";
-            info.urlPostfix = "?ref="+info.branch;
-
-            info.ref = info.branch || "HEAD";
-            info.rawBase = "https://raw.githubusercontent.com/"+
-                info.author+"/"+info.repository+"/";
-            info.archiveUrl = "https://github.com/"+info.author+"/"+info.repository+
-                "/archive/"+info.ref+".zip";
-            info.codeloadUrl = "https://codeload.github.com/"+info.author+"/"+
-                info.repository+"/zip/"+info.ref;
-
-            info.fileNameParam = parameters.fileName || "";
-
-            if(!parameters.fileName || parameters.fileName==""){
-                info.downloadFileName = info.rootName;
-            } else{
-                info.downloadFileName = parameters.fileName;
-            }
-
-            if(parameters.rootDirectory=="false"){
-                info.rootDirectoryName = "";
-
-            } else if(!parameters.rootDirectory || parameters.rootDirectory=="" ||
-                parameters.rootDirectory=="true"){
-                info.rootDirectoryName = info.rootName+"/";
-
-            } else{
-                info.rootDirectoryName = parameters.rootDirectory+"/";
-            }
-
-            return info;
-        }
-
-        var failureDescription = function (failures) {
-            var shown = failures.slice(0, 4).map(function (f) {
-                return f.path;
-            }).join(", ");
-            return i18n.t('toast.filesFailed', {
-                count: failures.length,
-                list: shown,
-                more: failures.length > 4 ? i18n.t('toast.filesFailedMore') : ""
-            });
-        }
-
-        var downloadDir = function(progress, toastr){
-            progress.isProcessing.val = true;
-
-            var dirPaths = [];
-            var files = [];
-            var failures = [];
-            var requestedPromises = [];
-
-            dirPaths.push(repoInfo.resPath);
-            mapFileAndDirectory(dirPaths, files, failures, requestedPromises, progress, toastr);
-        }
-
-        var mapFileAndDirectory = function(dirPaths, files, failures, requestedPromises, progress, toastr){
-            $http.get(repoInfo.urlPrefix+dirPaths.pop()+repoInfo.urlPostfix, {timeout: 12000}).then(function(response) {
-                if (!angular.isArray(response.data)) {
-                    progress.isProcessing.val = false;
-                    toastr.warning(i18n.t('toast.dirUnexpected'), {iconClass: 'toast-down'});
-                    return;
-                }
-
-                for(var i=response.data.length-1; i>=0; i--){
-                    if(response.data[i].type=="dir"){
-                        dirPaths.push(response.data[i].path);
-
-                    } else{
-                        if(response.data[i].download_url){
-                            getFile(response.data[i].path,
-                                response.data[i].download_url,
-                                files, failures, requestedPromises, progress
-                            );
-                        } else {
-                            failures.push({path: response.data[i].path, status: 0, error: "no download_url"});
-                        }
-                    }
-                }
-
-                if(dirPaths.length<=0){
-                    downloadFiles(files, failures, requestedPromises, progress, toastr);
-                } else{
-                    mapFileAndDirectory(dirPaths, files, failures, requestedPromises, progress, toastr);
-                }
-
-            }, function(error) {
-                progress.isProcessing.val = false;
-                var status = error && error.status;
-                toastr.error(i18n.t('toast.listFailed', {
-                    status: status ? " (HTTP "+status+")" : ""
-                }), {iconClass: 'toast-down'});
-            });
-        }
-
-        var downloadFiles = function(files, failures, requestedPromises, progress, toastr){
-            $q.all(requestedPromises).then(function() {
-                progress.isProcessing.val = false;
-
-                if (failures.length) {
-                    toastr.warning(failureDescription(failures), {iconClass: 'toast-down', timeOut: 12000});
-                }
-
-                if (!files.length) {
-                    toastr.error(i18n.t('toast.noFiles'), {iconClass: 'toast-down'});
-                    return;
-                }
-
-                var zip = new JSZip();
-                for(var i=files.length-1; i>=0; i--){
-                    zip.file(
-                        repoInfo.rootDirectoryName+files[i].path.substring(decodeURI(repoInfo.resPath).length+1),
-                        files[i].data
-                    );
-                }
-
-                zip.generateAsync({type:"blob"}).then(function(content) {
-                    saveAs(content, repoInfo.downloadFileName+".zip");
-                });
-            });
-        }
-
-        var getFile = function (path, url, files, failures, requestedPromises, progress) {
-            var promise = netRoute.get(url, {responseType: "arraybuffer"}).then(function (result) {
-                if (result.ok) {
-                    files.push({path: path, data: result.data});
-                } else {
-                    failures.push({path: path, status: result.status, error: result.error});
-                }
-                progress.downloadedFiles.val = files.length + failures.length;
-            });
-
-            requestedPromises.push(promise);
-            progress.totalFiles.val = requestedPromises.length;
-        }
-
-        var baseNameOf = function (path) {
-            var clean = String(path || "").split("/").pop();
-            try { return decodeURIComponent(clean); } catch (e) { return clean; }
-        }
-
+    'netRoute', 'i18n', '$rootScope',
+    function ($http, $q, $window, netRoute, i18n, $rootScope) {
+        'use strict';
         var guessMime = function (name) {
             var ext = (String(name).split(".").pop() || "").toLowerCase();
             var images = {png:1, jpg:1, jpeg:1, gif:1, webp:1, ico:1, bmp:1, avif:1};
@@ -193,84 +32,192 @@ downGitModule.factory('downGitService', [
             return "application/octet-stream";
         }
 
-        /* 单文件默认直出原文件，不再包一层 zip；只有分享链接显式带了 .zip 的 fileName 时才打包。 */
-        var downloadFile = function (url, progress, toastr) {
-            progress.isProcessing.val=true;
-            progress.downloadedFiles.val = 0;
-            progress.totalFiles.val = 1;
-
-            netRoute.get(url, {responseType: "arraybuffer"}).then(function (result) {
-                if (!result.ok) {
-                    progress.isProcessing.val=false;
-                    toastr.warning(i18n.t('toast.downloadFailed', {reason: netRoute.describe(result)}), {iconClass: 'toast-down'});
-                    return;
-                }
-
-                progress.downloadedFiles.val = 1;
-                progress.isProcessing.val=false;
-
-                var actualName = baseNameOf(repoInfo.resPath) || baseNameOf(repoInfo.rootName) || "download";
-                var requestedZip = /\.zip$/i.test(repoInfo.fileNameParam || "");
-
-                if (requestedZip) {
-                    var zip = new JSZip();
-                    zip.file(repoInfo.rootName, result.data);
-                    zip.generateAsync({type:"blob"}).then(function(content) {
-                        saveAs(content, repoInfo.downloadFileName.replace(/\.zip$/i, "")+".zip");
-                    });
-                    return;
-                }
-
-                var saveName = repoInfo.fileNameParam || actualName;
-                var dot = saveName.lastIndexOf(".");
-                var actualDot = actualName.lastIndexOf(".");
-                if (dot <= 0 && actualDot > 0) {
-                    saveName += actualName.substring(actualDot);
-                }
-
-                saveAs(new Blob([result.data], {type: guessMime(saveName)}), saveName);
-            });
+        function clean(value) {
+            const name = String(value || '').replace(/[\\/]/g, '_').trim();
+            return /^\.{1,2}$/.test(name) ? '' : name;
         }
 
-        return {
-            downloadZippedFiles: function(parameters, progress, toastr) {
-                repoInfo = parseInfo(parameters);
-
-                if(!repoInfo.resPath || repoInfo.resPath==""){
-                    if (progress.fallback) {
-                        progress.fallback.val = netRoute.toXget(repoInfo.archiveUrl) || "";
-                    }
-
-                    progress.isProcessing.val = true;
-                    progress.downloadedFiles.val = 0;
-                    progress.totalFiles.val = 1;
-
-                    /* 浏览器下载整仓必须走跳转：codeload 不返回可用于本站的 CORS 头，
-                       XHR 拿不到内容，也就无法在页面内做对冲。 */
-                    $window.location = repoInfo.codeloadUrl;
-
-                    $timeout(function () {
-                        progress.isProcessing.val = false;
-                        progress.downloadedFiles.val = 1;
-                    }, 4000);
-
-                }else{
-                    $http.get(repoInfo.urlPrefix+repoInfo.resPath+repoInfo.urlPostfix, {timeout: 12000}).then(function(response) {
-                        if(angular.isArray(response.data)){
-                            downloadDir(progress, toastr);
-                        }else{
-                            downloadFile(response.data.download_url ||
-                                (repoInfo.rawBase+repoInfo.ref+"/"+repoInfo.resPath),
-                                progress, toastr);
-                        }
-
-                    }, function(error) {
-                        console.log("contents API failed ("+(error && error.status)+"), falling back to raw url.");
-                        downloadFile(repoInfo.rawBase+repoInfo.ref+"/"+repoInfo.resPath,
-                            progress, toastr);
-                    });
+        function downloadZippedFiles(parameters, progress) {
+            const params = Object.assign({}, parameters);
+            const controller = new AbortController();
+            const signal = controller.signal;
+            const job = {
+                items: [], failures: [], bytes: 0, totalBytes: 0, percent: 0, error: '',
+                cancel, start, retry, savePartial: () => {
+                    if (job.phase === 'failed' && files.size) save();
                 }
-            },
-        };
+            };
+            const files = new Map();
+            const loaded = new Map();
+            let info, chosen;
+            const busy = progress.isProcessing;
+            if (busy.val && progress.job) return progress.job;
+            if (progress.job) progress.job.cancel();
+            progress.job = job;
+            progress.downloadedFiles.val = progress.totalFiles.val = 0;
+            if (progress.fallback) progress.fallback.val = '';
+            list();
+            return job;
+
+            function update() {
+                $rootScope.$applyAsync();
+            }
+
+            function phase(value, error) {
+                job.phase = value;
+                job.error = error || '';
+                busy.val = ['listing', 'downloading', 'packing'].includes(value);
+                update();
+            }
+
+            function cancel() {
+                if (['done', 'redirect', 'cancelled'].includes(job.phase)) return;
+                controller.abort();
+                files.clear();
+                phase('cancelled');
+            }
+
+            async function get(url) {
+                if (signal.aborted) throw new Error('cancelled');
+                const timeout = $q.defer();
+                const abort = () => timeout.resolve();
+                signal.addEventListener('abort', abort);
+                const timer = setTimeout(abort, 12000);
+                try {
+                    const result = await $http.get(url, {timeout: timeout.promise});
+                    return result.data;
+                } finally {
+                    signal.removeEventListener('abort', abort);
+                    clearTimeout(timer);
+                }
+            }
+
+            async function list() {
+                phase('listing');
+                try {
+                    info = $window.DownGitUrl.parse(params.url);
+                    if (info.kind === 'repo') {
+                        if (progress.fallback) progress.fallback.val = netRoute.toXget(info.archiveUrl) || '';
+                        $window.location = info.codeloadUrl;
+                        phase('redirect');
+                        return;
+                    }
+                    const items = await $window.DownGitUrl.list(info, get);
+                    if (signal.aborted) return;
+                    if (!items.length) return phase('failed', i18n.t('engine.empty'));
+                    job.items = items.map(item => Object.assign({selected: true}, item));
+                    job.totalBytes = size(job.items);
+                    phase('preview');
+                    if (!params.preview) start();
+                } catch (error) {
+                    if (signal.aborted) return;
+                    const key = [403, 429].includes(error.status) ? 'limit' :
+                        error.code === 'incomplete' ? 'incomplete' : 'list';
+                    phase('failed', i18n.t('engine.' + key));
+                }
+            }
+
+            function size(items) {
+                return items.reduce((sum, item) => sum + (item.size || 0), 0);
+            }
+
+            function start() {
+                if (job.phase !== 'preview') return;
+                chosen = job.items.filter(item => item.selected);
+                if (!chosen.length) return;
+                job.totalBytes = size(chosen);
+                progress.totalFiles.val = chosen.length;
+                download(chosen);
+            }
+
+            function retry() {
+                if (job.phase !== 'failed') return;
+                if (!chosen) return list();
+                const missing = chosen.filter(item => !files.has(item));
+                if (missing.length) download(missing);
+                else save();
+            }
+
+            function record(item, bytes) {
+                job.bytes += bytes - (loaded.get(item) || 0);
+                loaded.set(item, bytes);
+                job.percent = job.totalBytes ? Math.min(99, Math.floor(100 * job.bytes / job.totalBytes)) :
+                    Math.floor(100 * files.size / chosen.length);
+                update();
+            }
+
+            async function download(pending) {
+                phase('downloading');
+                job.failures = [];
+                progress.downloadedFiles.val = files.size;
+                let next = 0;
+                async function consume() {
+                    while (!signal.aborted && next < pending.length) {
+                        const item = pending[next++];
+                        let result;
+                        try {
+                            result = await netRoute.get(item.url, {responseType: 'arraybuffer', signal,
+                                onProgress: event => {
+                                    if (!signal.aborted && job.phase === 'downloading') record(item, event.loaded);
+                                }
+                            });
+                        } catch (error) {
+                            result = {ok: false, error: error.message};
+                        }
+                        if (signal.aborted) return;
+                        if (result.ok) {
+                            files.set(item, new Blob([result.data]));
+                            record(item, files.get(item).size);
+                        } else {
+                            job.failures.push({path: item.path, status: result.status || 0,
+                                error: netRoute.describe(result)});
+                            record(item, 0);
+                        }
+                        progress.downloadedFiles.val = files.size + job.failures.length;
+                    }
+                }
+                await Promise.all(Array.from({length: Math.min(6, pending.length)}, consume));
+                if (signal.aborted) return;
+                if (job.failures.length) phase('failed', i18n.t('engine.failed'));
+                else save();
+            }
+
+            async function save() {
+                phase('packing');
+                job.percent = 0;
+                try {
+                    const custom = clean(params.fileName);
+                    const directory = info.kind === 'tree';
+                    const base = clean(info.name) || 'download';
+                    let name = custom || base;
+                    let blob;
+                    if (directory || /\.zip$/i.test(custom)) {
+                        if (!/\.zip$/i.test(name)) name += '.zip';
+                        const root = params.rootDirectory;
+                        const folder = !root || root === 'true' ? base : clean(root);
+                        const prefix = directory && root !== 'false' && folder ? folder + '/' : '';
+                        const entries = chosen.filter(item => files.has(item)).map(item => ({
+                            path: prefix + item.path, data: files.get(item)
+                        }));
+                        blob = await $window.packArchive(entries, signal, percent => {
+                            if (!signal.aborted) { job.percent = percent; update(); }
+                        });
+                    } else {
+                        const dot = base.lastIndexOf('.');
+                        if (name.lastIndexOf('.') <= 0 && dot > 0) name += base.slice(dot);
+                        blob = new Blob([files.get(chosen[0])], {type: guessMime(name)});
+                    }
+                    if (signal.aborted) return;
+                    $window.saveAs(blob, name);
+                    files.clear();
+                    job.percent = 100;
+                    phase('done');
+                } catch (error) {
+                    if (!signal.aborted) phase('failed', i18n.t('engine.pack'));
+                }
+            }
+        }
+
+        return {downloadZippedFiles};
     }
 ]);
